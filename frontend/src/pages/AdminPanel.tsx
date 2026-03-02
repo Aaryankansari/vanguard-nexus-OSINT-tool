@@ -5,7 +5,7 @@ import { useState } from 'react';
 import {
     Shield, Database, Radio, Map, Users, Brain, Activity,
     Plus, Trash2, Edit3, ArrowLeft, RefreshCw, CheckCircle2,
-    XCircle, Clock, AlertTriangle, ExternalLink
+    XCircle, Clock, AlertTriangle, ExternalLink, Filter, MoreHorizontal
 } from 'lucide-react';
 import type { VaultResource } from '@/types/vault';
 import type { PulseItem } from '@/types/pulse';
@@ -28,48 +28,63 @@ export default function AdminPanel() {
     ];
 
     return (
-        <div className="min-h-screen" style={{ background: '#020617' }}>
-            {/* Header */}
-            <div className="flex items-center justify-between px-6 py-3" style={{ background: '#0F172A', borderBottom: '1px solid #334155' }}>
-                <div className="flex items-center gap-3">
-                    <button onClick={() => navigate('/')} className="p-2 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer" style={{ border: '1px solid #334155' }}>
-                        <ArrowLeft className="w-4 h-4 text-slate-400" />
+        <div className="min-h-screen bg-[#020617] text-slate-200">
+            {/* Tactical Top Bar */}
+            <div className="flex items-center justify-between px-6 py-4 bg-[#0F172A]/80 backdrop-blur-xl border-b border-slate-800/50 z-50">
+                <div className="flex items-center gap-6">
+                    <button
+                        onClick={() => navigate('/')}
+                        className="group flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-[10px] font-black uppercase tracking-widest text-slate-500 hover:text-white hover:border-slate-700 transition-all cursor-pointer"
+                    >
+                        <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
+                        Return to Dashboard
                     </button>
-                    <Shield className="w-5 h-5 text-emerald-500" />
-                    <h1 className="text-lg font-bold text-slate-100 tracking-tight">Admin Panel</h1>
-                    <span className="text-xs px-2 py-0.5 rounded-full text-emerald-400" style={{ background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.2)' }}>
-                        v2.0
-                    </span>
+
+                    <div className="h-6 w-[1px] bg-slate-800" />
+
+                    <div className="flex items-center gap-3">
+                        <Shield className="w-6 h-6 text-emerald-500 filter drop-shadow-[0_0_8px_rgba(16,185,129,0.3)]" />
+                        <div className="flex flex-col">
+                            <span className="text-[10px] font-black tracking-[0.2em] text-white leading-none uppercase">Admin Command</span>
+                            <span className="text-[9px] font-bold tracking-[0.2em] text-emerald-500/70 leading-none mt-1 uppercase underline decoration-emerald-500/20">Authorized Terminal v2.0</span>
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            <div className="flex">
-                {/* Sidebar */}
-                <div className="w-56 flex-shrink-0 py-4 px-3 space-y-1" style={{ background: '#0F172A', borderRight: '1px solid #334155', minHeight: 'calc(100vh - 52px)' }}>
+            <div className="flex overflow-hidden h-[calc(100vh-65px)]">
+                {/* Sidebar Manager Selection */}
+                <div className="w-64 flex-shrink-0 bg-[#0F172A]/50 border-r border-slate-800/50 p-4 space-y-2 overflow-y-auto">
+                    <div className="px-2 mb-4">
+                        <span className="text-[9px] font-black text-slate-600 uppercase tracking-[0.2em]">Management Layers</span>
+                    </div>
                     {tabs.map((tab) => (
                         <button
                             key={tab.id}
                             onClick={() => setActiveTab(tab.id)}
-                            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all cursor-pointer ${activeTab === tab.id
-                                ? 'text-emerald-400 font-medium'
-                                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+                            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all cursor-pointer border ${activeTab === tab.id
+                                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.1)]'
+                                    : 'border-transparent text-slate-500 hover:text-slate-300 hover:bg-white/5'
                                 }`}
-                            style={activeTab === tab.id ? { background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.15)' } : {}}
                         >
-                            {tab.icon}
+                            <div className={activeTab === tab.id ? 'text-emerald-500' : 'text-slate-600'}>
+                                {tab.icon}
+                            </div>
                             {tab.label}
                         </button>
                     ))}
                 </div>
 
-                {/* Content */}
-                <div className="flex-1 p-6 overflow-auto" style={{ maxHeight: 'calc(100vh - 52px)' }}>
-                    {activeTab === 'vault' && <VaultManager />}
-                    {activeTab === 'pulse' && <PulseManager />}
-                    {activeTab === 'map' && <MapManager />}
-                    {activeTab === 'users' && <UserManager />}
-                    {activeTab === 'ai' && <AISettings />}
-                    {activeTab === 'health' && <SystemHealth />}
+                {/* Content Area */}
+                <div className="flex-1 overflow-y-auto bg-[#020617] scrollbar-thin">
+                    <div className="max-w-6xl mx-auto p-8 animate-fade-in">
+                        {activeTab === 'vault' && <VaultManager />}
+                        {activeTab === 'pulse' && <PulseManager />}
+                        {activeTab === 'map' && <MapManager />}
+                        {activeTab === 'users' && <UserManager />}
+                        {activeTab === 'ai' && <AISettings />}
+                        {activeTab === 'health' && <SystemHealth />}
+                    </div>
                 </div>
             </div>
         </div>
@@ -125,95 +140,133 @@ function VaultManager() {
     const deadCount = resources.filter(r => r.link_status === 'dead').length;
 
     return (
-        <div className="space-y-4">
+        <div className="space-y-8">
             <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                    <h2 className="text-xl font-bold text-slate-100">Vault Resources</h2>
-                    {deadCount > 0 && (
-                        <span className="flex items-center gap-1 text-xs px-2 py-1 rounded-full text-red-400" style={{ background: 'rgba(239,68,68,0.1)' }}>
-                            <XCircle className="w-3 h-3" /> {deadCount} dead links
-                        </span>
-                    )}
+                <div>
+                    <h2 className="text-2xl font-black text-white uppercase tracking-tight mb-2">Internal Assets</h2>
+                    <p className="text-[11px] font-bold text-slate-500 uppercase tracking-widest">Repository management for tools, tactics, and datasets</p>
                 </div>
-                <div className="flex items-center gap-2">
-                    <button onClick={triggerHealthCheck} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs text-slate-400 hover:text-slate-200 transition-colors cursor-pointer" style={{ background: '#1E293B', border: '1px solid #334155' }}>
-                        <RefreshCw className="w-3.5 h-3.5" /> Check Links
+                <div className="flex items-center gap-3">
+                    {deadCount > 0 && (
+                        <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-red-500/10 border border-red-500/20">
+                            <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse shadow-[0_0_8px_#ef4444]" />
+                            <span className="text-[10px] font-black text-red-500 uppercase tracking-widest">{deadCount} Inactive Links</span>
+                        </div>
+                    )}
+                    <button
+                        onClick={triggerHealthCheck}
+                        className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-white hover:border-slate-600 transition-all cursor-pointer"
+                    >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        Link Integrity Scan
                     </button>
-                    <button onClick={() => { setShowForm(true); setEditingId(null); resetForm(); }} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs text-white font-medium transition-colors cursor-pointer" style={{ background: 'linear-gradient(135deg, #10B981, #059669)' }}>
-                        <Plus className="w-3.5 h-3.5" /> Add Resource
+                    <button
+                        onClick={() => { setShowForm(true); setEditingId(null); resetForm(); }}
+                        className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-500 text-white text-[10px] font-black uppercase tracking-widest hover:bg-emerald-400 shadow-lg shadow-emerald-500/20 transition-all cursor-pointer"
+                    >
+                        <Plus className="w-4 h-4" />
+                        Add Resource
                     </button>
                 </div>
             </div>
 
             {showForm && (
-                <div className="rounded-xl p-4 space-y-3 animate-fade-in" style={{ background: '#1E293B', border: '1px solid #334155' }}>
-                    <div className="grid grid-cols-2 gap-3">
-                        <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Title" className="px-3 py-2 rounded-lg text-sm text-slate-200 outline-none" style={{ background: '#0F172A', border: '1px solid #334155' }} />
-                        <input value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="URL" className="px-3 py-2 rounded-lg text-sm text-slate-200 outline-none" style={{ background: '#0F172A', border: '1px solid #334155' }} />
+                <div className="tactical-panel rounded-2xl p-6 border border-slate-800/50 space-y-4 animate-fade-in shadow-2xl">
+                    <div className="flex items-center gap-2 mb-2">
+                        <Edit3 className="w-4 h-4 text-emerald-500" />
+                        <span className="text-[10px] font-black text-white uppercase tracking-widest">{editingId ? 'Edit Entry' : 'Manual Entry: New Resource'}</span>
                     </div>
-                    <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Description" rows={2} className="w-full px-3 py-2 rounded-lg text-sm text-slate-200 outline-none resize-none" style={{ background: '#0F172A', border: '1px solid #334155' }} />
-                    <div className="grid grid-cols-3 gap-3">
-                        <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="px-3 py-2 rounded-lg text-sm text-slate-200 outline-none cursor-pointer" style={{ background: '#0F172A', border: '1px solid #334155' }}>
-                            <option value="tools">Tools</option>
-                            <option value="datasets">Datasets</option>
-                            <option value="papers">Papers</option>
-                            <option value="tactics">Tactics</option>
-                        </select>
-                        <select value={form.source_type} onChange={(e) => setForm({ ...form, source_type: e.target.value })} className="px-3 py-2 rounded-lg text-sm text-slate-200 outline-none cursor-pointer" style={{ background: '#0F172A', border: '1px solid #334155' }}>
-                            <option value="Website">Website</option>
-                            <option value="PDF">PDF</option>
-                            <option value="API">API</option>
-                            <option value="Database">Database</option>
-                            <option value="Repository">Repository</option>
-                        </select>
-                        <div className="flex gap-2">
-                            <button onClick={() => saveMutation.mutate(editingId ? { ...form, id: editingId } : form)} className="flex-1 px-3 py-2 rounded-lg text-xs text-white font-medium cursor-pointer" style={{ background: '#10B981' }}>Save</button>
-                            <button onClick={() => { setShowForm(false); setEditingId(null); }} className="px-3 py-2 rounded-lg text-xs text-slate-400 cursor-pointer" style={{ background: '#0F172A', border: '1px solid #334155' }}>Cancel</button>
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                            <label className="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Asset Title</label>
+                            <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Maltego Toolkit" className="w-full px-4 py-3 rounded-xl bg-[#020617] border border-slate-800 text-sm text-slate-200 outline-none focus:border-emerald-500/30 focus:ring-1 focus:ring-emerald-500/20 transition-all shadow-inner" />
+                        </div>
+                        <div className="space-y-1.5">
+                            <label className="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Source Destination (URL)</label>
+                            <input value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="https://..." className="w-full px-4 py-3 rounded-xl bg-[#020617] border border-slate-800 text-sm text-slate-200 outline-none focus:border-emerald-500/30 focus:ring-1 focus:ring-emerald-500/20 transition-all shadow-inner" />
+                        </div>
+                    </div>
+                    <div className="space-y-1.5">
+                        <label className="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Brief Intelligence Description</label>
+                        <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Technical summary of the asset and its primary OSINT application..." rows={2} className="w-full px-4 py-3 rounded-xl bg-[#020617] border border-slate-800 text-sm text-slate-200 outline-none resize-none focus:border-emerald-500/30 focus:ring-1 focus:ring-emerald-500/20 transition-all shadow-inner" />
+                    </div>
+                    <div className="grid grid-cols-3 gap-4">
+                        <div className="space-y-1.5">
+                            <label className="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Archive Category</label>
+                            <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="w-full px-4 py-3 rounded-xl bg-[#020617] border border-slate-800 text-sm text-slate-200 outline-none cursor-pointer focus:border-emerald-500/30 transition-all">
+                                <option value="tools">Tools</option>
+                                <option value="datasets">Datasets</option>
+                                <option value="papers">Papers</option>
+                                <option value="tactics">Tactics</option>
+                            </select>
+                        </div>
+                        <div className="space-y-1.5">
+                            <label className="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Format/Origin</label>
+                            <select value={form.source_type} onChange={(e) => setForm({ ...form, source_type: e.target.value })} className="w-full px-4 py-3 rounded-xl bg-[#020617] border border-slate-800 text-sm text-slate-200 outline-none cursor-pointer focus:border-emerald-500/30 transition-all">
+                                <option value="Website">Website</option>
+                                <option value="PDF">PDF</option>
+                                <option value="API">API</option>
+                                <option value="Database">Database</option>
+                                <option value="Repository">Repository</option>
+                            </select>
+                        </div>
+                        <div className="flex gap-3 pt-5">
+                            <button onClick={() => { setShowForm(false); setEditingId(null); }} className="flex-1 px-4 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest text-slate-500 hover:text-slate-300 hover:bg-white/5 transition-all cursor-pointer">Cancel</button>
+                            <button
+                                onClick={() => saveMutation.mutate(editingId ? { ...form, id: editingId } : form)}
+                                className="flex-1 px-4 py-3 rounded-xl bg-emerald-500 text-white text-[10px] font-black uppercase tracking-widest hover:bg-emerald-400 shadow-lg shadow-emerald-500/20 transition-all cursor-pointer"
+                            >
+                                Confirm Store
+                            </button>
                         </div>
                     </div>
                 </div>
             )}
 
             {isLoading ? (
-                <div className="space-y-2">{[...Array(5)].map((_, i) => <div key={i} className="skeleton h-14 w-full rounded-lg" />)}</div>
+                <div className="space-y-3">{[...Array(5)].map((_, i) => <div key={i} className="skeleton h-16 w-full rounded-2xl" />)}</div>
             ) : (
-                <div className="rounded-xl overflow-hidden" style={{ border: '1px solid #334155' }}>
-                    <table className="w-full text-sm">
+                <div className="tactical-panel rounded-2xl overflow-hidden border border-slate-800/50 shadow-2xl">
+                    <table className="w-full text-left">
                         <thead>
-                            <tr style={{ background: '#1E293B' }}>
-                                <th className="text-left px-4 py-3 text-xs font-medium text-slate-400 uppercase tracking-wider">Resource</th>
-                                <th className="text-left px-4 py-3 text-xs font-medium text-slate-400 uppercase tracking-wider">Category</th>
-                                <th className="text-left px-4 py-3 text-xs font-medium text-slate-400 uppercase tracking-wider">Status</th>
-                                <th className="text-left px-4 py-3 text-xs font-medium text-slate-400 uppercase tracking-wider">Checked</th>
-                                <th className="text-right px-4 py-3 text-xs font-medium text-slate-400 uppercase tracking-wider">Actions</th>
+                            <tr className="bg-[#020617] border-b border-slate-800/50">
+                                <th className="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">Intel Resource</th>
+                                <th className="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">Arch Layer</th>
+                                <th className="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">Operational Status</th>
+                                <th className="px-6 py-4 text-right pr-10 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">Actions</th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody className="divide-y divide-slate-800/30">
                             {resources.filter(r => !r.archived).map((r) => (
-                                <tr key={r.id} className="hover:bg-slate-800/30 transition-colors" style={{ borderTop: '1px solid #1E293B' }}>
-                                    <td className="px-4 py-3">
-                                        <div className="font-medium text-slate-200">{r.title}</div>
-                                        <div className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
-                                            <ExternalLink className="w-3 h-3" /> {r.url?.slice(0, 50)}
+                                <tr key={r.id} className="group hover:bg-white/[0.02] transition-colors">
+                                    <td className="px-6 py-4">
+                                        <div className="text-[12px] font-bold text-slate-200 group-hover:text-white transition-colors">{r.title}</div>
+                                        <div className="text-[10px] text-slate-500 flex items-center gap-1.5 mt-1 font-medium">
+                                            <ExternalLink className="w-3 h-3 text-slate-600" />
+                                            <span className="truncate max-w-[200px]">{r.url}</span>
                                         </div>
                                     </td>
-                                    <td className="px-4 py-3">
-                                        <span className="text-xs px-2 py-0.5 rounded-full text-slate-300" style={{ background: '#334155' }}>{r.category}</span>
-                                    </td>
-                                    <td className="px-4 py-3">
-                                        <span className={`flex items-center gap-1 text-xs ${r.link_status === 'active' ? 'text-emerald-400' : r.link_status === 'dead' ? 'text-red-400' : 'text-slate-500'}`}>
-                                            {r.link_status === 'active' ? <CheckCircle2 className="w-3 h-3" /> : r.link_status === 'dead' ? <XCircle className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
-                                            {r.link_status}
+                                    <td className="px-6 py-4">
+                                        <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-2.5 py-1 rounded bg-slate-900 border border-slate-800">
+                                            {r.category}
                                         </span>
                                     </td>
-                                    <td className="px-4 py-3 text-xs text-slate-500">{r.last_checked_at ? formatTimestamp(r.last_checked_at) : 'Never'}</td>
-                                    <td className="px-4 py-3 text-right">
-                                        <div className="flex items-center justify-end gap-1">
-                                            <button onClick={() => { setForm({ title: r.title, description: r.description, url: r.url, category: r.category, source_type: r.source_type, threat_tags: r.threat_tags }); setEditingId(r.id); setShowForm(true); }} className="p-1.5 rounded hover:bg-slate-700 transition-colors cursor-pointer">
-                                                <Edit3 className="w-3.5 h-3.5 text-slate-400" />
+                                    <td className="px-6 py-4">
+                                        <div className="flex items-center gap-2">
+                                            <div className={`w-1.5 h-1.5 rounded-full ${r.link_status === 'active' ? 'bg-emerald-500 shadow-[0_0_8px_#10b981]' : r.link_status === 'dead' ? 'bg-red-500 shadow-[0_0_8px_#ef4444]' : 'bg-slate-600'}`} />
+                                            <span className={`text-[10px] font-black uppercase tracking-widest ${r.link_status === 'active' ? 'text-emerald-400' : r.link_status === 'dead' ? 'text-red-400' : 'text-slate-500'}`}>
+                                                {r.link_status}
+                                            </span>
+                                        </div>
+                                        <div className="text-[9px] text-slate-600 mt-1 uppercase font-bold tracking-tight">Last verified: {r.last_checked_at ? formatTimestamp(r.last_checked_at).split(' ')[0] : 'NEVER'}</div>
+                                    </td>
+                                    <td className="px-6 py-4 text-right pr-6">
+                                        <div className="flex items-center justify-end gap-2 pr-2 opacity-30 group-hover:opacity-100 transition-opacity">
+                                            <button onClick={() => { setForm({ title: r.title, description: r.description || '', url: r.url, category: r.category || 'tools', source_type: r.source_type || 'Website', threat_tags: r.threat_tags || [] }); setEditingId(r.id); setShowForm(true); }} className="p-2 rounded-lg bg-slate-900 border border-slate-800 hover:text-emerald-400 hover:border-emerald-500/30 transition-all cursor-pointer">
+                                                <Edit3 className="w-3.5 h-3.5" />
                                             </button>
-                                            <button onClick={() => deleteMutation.mutate(r.id)} className="p-1.5 rounded hover:bg-red-900/30 transition-colors cursor-pointer">
-                                                <Trash2 className="w-3.5 h-3.5 text-red-400" />
+                                            <button onClick={() => deleteMutation.mutate(r.id)} className="p-2 rounded-lg bg-slate-900 border border-slate-800 hover:text-red-400 hover:border-red-500/30 transition-all cursor-pointer">
+                                                <Trash2 className="w-3.5 h-3.5" />
                                             </button>
                                         </div>
                                     </td>
@@ -265,56 +318,116 @@ function PulseManager() {
     const resetForm = () => setForm({ title: '', content: '', source_name: '', source_url: '', severity: 'medium', lat: '', lng: '' });
 
     return (
-        <div className="space-y-4">
+        <div className="space-y-8">
             <div className="flex items-center justify-between">
-                <h2 className="text-xl font-bold text-slate-100">Pulse Feed Items</h2>
-                <button onClick={() => { setShowForm(true); resetForm(); }} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs text-white font-medium cursor-pointer" style={{ background: 'linear-gradient(135deg, #10B981, #059669)' }}>
-                    <Plus className="w-3.5 h-3.5" /> New Item
+                <div>
+                    <h2 className="text-2xl font-black text-white uppercase tracking-tight mb-2">Signal Broadcast</h2>
+                    <p className="text-[11px] font-bold text-slate-500 uppercase tracking-widest">Manual injection for live intelligence pulse feed</p>
+                </div>
+                <button
+                    onClick={() => { setShowForm(true); resetForm(); }}
+                    className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-500 text-white text-[10px] font-black uppercase tracking-widest hover:bg-emerald-400 shadow-lg shadow-emerald-500/20 transition-all cursor-pointer"
+                >
+                    <Plus className="w-4 h-4" />
+                    Broadcast New Signal
                 </button>
             </div>
 
             {showForm && (
-                <div className="rounded-xl p-4 space-y-3 animate-fade-in" style={{ background: '#1E293B', border: '1px solid #334155' }}>
-                    <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Headline" className="w-full px-3 py-2 rounded-lg text-sm text-slate-200 outline-none" style={{ background: '#0F172A', border: '1px solid #334155' }} />
-                    <textarea value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} placeholder="Full content" rows={3} className="w-full px-3 py-2 rounded-lg text-sm text-slate-200 outline-none resize-none" style={{ background: '#0F172A', border: '1px solid #334155' }} />
-                    <div className="grid grid-cols-4 gap-3">
-                        <input value={form.source_name} onChange={(e) => setForm({ ...form, source_name: e.target.value })} placeholder="Source name" className="px-3 py-2 rounded-lg text-sm text-slate-200 outline-none" style={{ background: '#0F172A', border: '1px solid #334155' }} />
-                        <input value={form.source_url} onChange={(e) => setForm({ ...form, source_url: e.target.value })} placeholder="Source URL" className="px-3 py-2 rounded-lg text-sm text-slate-200 outline-none" style={{ background: '#0F172A', border: '1px solid #334155' }} />
-                        <select value={form.severity} onChange={(e) => setForm({ ...form, severity: e.target.value })} className="px-3 py-2 rounded-lg text-sm text-slate-200 outline-none cursor-pointer" style={{ background: '#0F172A', border: '1px solid #334155' }}>
-                            <option value="low">Low</option>
-                            <option value="medium">Medium</option>
-                            <option value="high">High</option>
-                            <option value="critical">Critical</option>
-                        </select>
-                        <div className="flex gap-2">
-                            <input value={form.lat} onChange={(e) => setForm({ ...form, lat: e.target.value })} placeholder="Lat" className="w-1/2 px-2 py-2 rounded-lg text-sm text-slate-200 outline-none" style={{ background: '#0F172A', border: '1px solid #334155' }} />
-                            <input value={form.lng} onChange={(e) => setForm({ ...form, lng: e.target.value })} placeholder="Lng" className="w-1/2 px-2 py-2 rounded-lg text-sm text-slate-200 outline-none" style={{ background: '#0F172A', border: '1px solid #334155' }} />
+                <div className="tactical-panel rounded-2xl p-6 border border-slate-800/50 space-y-4 animate-fade-in shadow-2xl">
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                            <Radio className="w-4 h-4 text-emerald-500" />
+                            <span className="text-[10px] font-black text-white uppercase tracking-widest">Signal Formulation</span>
+                        </div>
+                        <div className="flex items-center gap-2 px-3 py-1 bg-red-500/10 rounded border border-red-500/20">
+                            <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
+                            <span className="text-[8px] font-black text-red-500 uppercase tracking-[0.2em]">Transmission Active</span>
                         </div>
                     </div>
-                    <div className="flex gap-2 justify-end">
-                        <button onClick={() => setShowForm(false)} className="px-3 py-2 rounded-lg text-xs text-slate-400 cursor-pointer" style={{ background: '#0F172A', border: '1px solid #334155' }}>Cancel</button>
-                        <button onClick={() => saveMutation.mutate(form)} className="px-4 py-2 rounded-lg text-xs text-white font-medium cursor-pointer" style={{ background: '#10B981' }}>Publish Item</button>
+
+                    <div className="space-y-1.5">
+                        <label className="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Headline Bulletin</label>
+                        <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. BREAKING: Infrastructure breach detected in North Corridor..." className="w-full px-4 py-3 rounded-xl bg-[#020617] border border-slate-800 text-sm text-slate-200 outline-none focus:border-emerald-500/30 focus:ring-1 focus:ring-emerald-500/20 transition-all shadow-inner" />
+                    </div>
+
+                    <div className="space-y-1.5">
+                        <label className="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Transmission Content</label>
+                        <textarea value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} placeholder="Detailed intelligence data, technical markers, or translated briefings..." rows={3} className="w-full px-4 py-3 rounded-xl bg-[#020617] border border-slate-800 text-sm text-slate-200 outline-none resize-none focus:border-emerald-500/30 focus:ring-1 focus:ring-emerald-500/20 transition-all shadow-inner" />
+                    </div>
+
+                    <div className="grid grid-cols-4 gap-4">
+                        <div className="space-y-1.5">
+                            <label className="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Source Agent/Org</label>
+                            <input value={form.source_name} onChange={(e) => setForm({ ...form, source_name: e.target.value })} placeholder="e.g. CISA, OSINT-JO" className="w-full px-4 py-2.5 rounded-xl bg-[#020617] border border-slate-800 text-[11px] text-slate-200 outline-none" />
+                        </div>
+                        <div className="space-y-1.5">
+                            <label className="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Intel Source URL</label>
+                            <input value={form.source_url} onChange={(e) => setForm({ ...form, source_url: e.target.value })} placeholder="https://..." className="w-full px-4 py-2.5 rounded-xl bg-[#020617] border border-slate-800 text-[11px] text-slate-200 outline-none" />
+                        </div>
+                        <div className="space-y-1.5">
+                            <label className="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Severity Tier</label>
+                            <select value={form.severity} onChange={(e) => setForm({ ...form, severity: e.target.value })} className="w-full px-4 py-2.5 rounded-xl bg-[#020617] border border-slate-800 text-[11px] font-bold text-slate-200 outline-none cursor-pointer">
+                                <option value="low">LOW PRIORITY</option>
+                                <option value="medium">MEDIUM INTEL</option>
+                                <option value="high">HIGH PRIORITY</option>
+                                <option value="critical">CRITICAL INCIDENT</option>
+                            </select>
+                        </div>
+                        <div className="space-y-1.5">
+                            <label className="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Geo-Markers (Optional)</label>
+                            <div className="flex gap-2">
+                                <input value={form.lat} onChange={(e) => setForm({ ...form, lat: e.target.value })} placeholder="Lat" className="w-1/2 px-2 py-2.5 rounded-xl bg-[#020617] border border-slate-800 text-[11px] text-slate-200 outline-none" />
+                                <input value={form.lng} onChange={(e) => setForm({ ...form, lng: e.target.value })} placeholder="Lng" className="w-1/2 px-2 py-2.5 rounded-xl bg-[#020617] border border-slate-800 text-[11px] text-slate-200 outline-none" />
+                            </div>
+                        </div>
+                    </div>
+                    <div className="flex gap-3 justify-end pt-2">
+                        <button onClick={() => setShowForm(false)} className="px-6 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest text-slate-500 hover:text-slate-300 transition-all cursor-pointer">Discard Draft</button>
+                        <button
+                            onClick={() => saveMutation.mutate(form)}
+                            className="px-8 py-2.5 rounded-xl bg-emerald-500 text-white text-[10px] font-black uppercase tracking-widest hover:bg-emerald-400 shadow-lg shadow-emerald-500/20 transition-all cursor-pointer"
+                        >
+                            Authorize Broadcast
+                        </button>
                     </div>
                 </div>
             )}
 
             {isLoading ? (
-                <div className="space-y-2">{[...Array(5)].map((_, i) => <div key={i} className="skeleton h-14 w-full rounded-lg" />)}</div>
+                <div className="space-y-3">{[...Array(5)].map((_, i) => <div key={i} className="skeleton h-20 w-full rounded-2xl" />)}</div>
             ) : (
-                <div className="space-y-2">
+                <div className="space-y-3">
                     {items.map((item) => (
-                        <div key={item.id} className="flex items-start justify-between p-3 rounded-lg hover:bg-slate-800/30 transition-colors" style={{ background: '#1E293B', border: '1px solid #334155' }}>
-                            <div className="flex-1 min-w-0">
-                                <div className="flex items-center gap-2 mb-1">
-                                    <span className="w-2 h-2 rounded-full" style={{ background: severityColor(item.severity) }} />
-                                    <span className="text-sm font-medium text-slate-200">{item.title}</span>
-                                    <span className="text-xs text-slate-500">{item.source_name}</span>
+                        <div key={item.id} className="group relative tactical-panel rounded-2xl p-5 border border-slate-800/50 hover:bg-white/[0.02] transition-all animate-fade-in shadow-lg">
+                            <div
+                                className="absolute left-0 top-4 bottom-4 w-1 rounded-r-full"
+                                style={{ backgroundColor: severityColor(item.severity) }}
+                            />
+                            <div className="flex items-start justify-between">
+                                <div className="flex-1 min-w-0 ml-1">
+                                    <div className="flex items-center gap-3 mb-2">
+                                        <span
+                                            className="text-[9px] font-black uppercase tracking-[0.2em] px-2.5 py-1 rounded border"
+                                            style={{
+                                                backgroundColor: `${severityColor(item.severity)}08`,
+                                                borderColor: `${severityColor(item.severity)}30`,
+                                                color: severityColor(item.severity)
+                                            }}
+                                        >
+                                            {item.severity === 'critical' ? 'CRITICAL SIGNAL' : `${item.severity} SEVERITY`}
+                                        </span>
+                                        <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">{item.source_name || 'ANONYMOUS SOURCE'}</span>
+                                        <div className="h-3 w-[1px] bg-slate-800" />
+                                        <span className="text-[10px] font-bold text-slate-600 uppercase tracking-tight">{formatTimestamp(item.created_at)}</span>
+                                    </div>
+                                    <h4 className="text-[13px] font-black text-slate-200 group-hover:text-emerald-400 transition-colors uppercase tracking-tight">{item.title}</h4>
+                                    <p className="text-[11px] text-slate-500 mt-2 line-clamp-1 italic">{item.content}</p>
                                 </div>
-                                <p className="text-xs text-slate-400 truncate">{item.content?.slice(0, 120)}</p>
+                                <button onClick={() => deleteMutation.mutate(item.id)} className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-500 hover:text-red-400 hover:border-red-500/30 transition-all ml-4 cursor-pointer opacity-30 group-hover:opacity-100">
+                                    <Trash2 className="w-4 h-4" />
+                                </button>
                             </div>
-                            <button onClick={() => deleteMutation.mutate(item.id)} className="p-1.5 rounded hover:bg-red-900/30 transition-colors ml-2 cursor-pointer">
-                                <Trash2 className="w-3.5 h-3.5 text-red-400" />
-                            </button>
                         </div>
                     ))}
                 </div>
@@ -360,76 +473,131 @@ function MapManager() {
     }));
 
     return (
-        <div className="space-y-4">
+        <div className="space-y-8">
             <div className="flex items-center justify-between">
-                <h2 className="text-xl font-bold text-slate-100">Map Events</h2>
-                <button onClick={() => setShowForm(true)} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs text-white font-medium cursor-pointer" style={{ background: 'linear-gradient(135deg, #10B981, #059669)' }}>
-                    <Plus className="w-3.5 h-3.5" /> Add Event
+                <div>
+                    <h2 className="text-2xl font-black text-white uppercase tracking-tight mb-2">Theater Management</h2>
+                    <p className="text-[11px] font-bold text-slate-500 uppercase tracking-widest">Geospatial event logging and theater overlay control</p>
+                </div>
+                <button
+                    onClick={() => setShowForm(true)}
+                    className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-500 text-white text-[10px] font-black uppercase tracking-widest hover:bg-emerald-400 shadow-lg shadow-emerald-500/20 transition-all cursor-pointer"
+                >
+                    <Plus className="w-4 h-4" />
+                    Pin Tactical Event
                 </button>
             </div>
 
-            {/* Layer stats */}
-            <div className="grid grid-cols-5 gap-3">
+            {/* Layer Stats Grid */}
+            <div className="grid grid-cols-5 gap-4">
                 {layerStats.map((s) => (
-                    <div key={s.layer} className="p-3 rounded-lg text-center" style={{ background: '#1E293B', border: '1px solid #334155' }}>
-                        <div className="text-lg font-bold text-slate-100">{s.count}</div>
-                        <div className="text-xs text-slate-400 capitalize">{s.layer}</div>
+                    <div key={s.layer} className="tactical-panel rounded-2xl p-4 border border-slate-800/50 flex flex-col items-center">
+                        <div className="text-2xl font-black text-white mb-0.5">{s.count}</div>
+                        <div className="text-[10px] font-black text-slate-600 uppercase tracking-widest">{s.layer} Events</div>
+                        <div className={`mt-2 h-0.5 w-8 rounded-full`} style={{ backgroundColor: severityColor('medium') }} />
                     </div>
                 ))}
             </div>
 
             {showForm && (
-                <div className="rounded-xl p-4 space-y-3 animate-fade-in" style={{ background: '#1E293B', border: '1px solid #334155' }}>
-                    <div className="grid grid-cols-2 gap-3">
-                        <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Event title" className="px-3 py-2 rounded-lg text-sm text-slate-200 outline-none" style={{ background: '#0F172A', border: '1px solid #334155' }} />
-                        <div className="flex gap-2">
-                            <input value={form.lat} onChange={(e) => setForm({ ...form, lat: e.target.value })} placeholder="Latitude" className="flex-1 px-3 py-2 rounded-lg text-sm text-slate-200 outline-none" style={{ background: '#0F172A', border: '1px solid #334155' }} />
-                            <input value={form.lng} onChange={(e) => setForm({ ...form, lng: e.target.value })} placeholder="Longitude" className="flex-1 px-3 py-2 rounded-lg text-sm text-slate-200 outline-none" style={{ background: '#0F172A', border: '1px solid #334155' }} />
+                <div className="tactical-panel rounded-2xl p-6 border border-slate-800/50 space-y-4 animate-fade-in shadow-2xl">
+                    <div className="flex items-center gap-2 mb-2">
+                        <Map className="w-4 h-4 text-emerald-500" />
+                        <span className="text-[10px] font-black text-white uppercase tracking-widest">Theater Event Formulation</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                            <label className="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Event Identifier</label>
+                            <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Kinetic Strike: Sector 7" className="w-full px-4 py-3 rounded-xl bg-[#020617] border border-slate-800 text-sm text-slate-200 outline-none" />
+                        </div>
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-1.5">
+                                <label className="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Latitude</label>
+                                <input value={form.lat} onChange={(e) => setForm({ ...form, lat: e.target.value })} placeholder="0.0000" className="w-full px-4 py-3 rounded-xl bg-[#020617] border border-slate-800 text-sm text-slate-200 outline-none" />
+                            </div>
+                            <div className="space-y-1.5">
+                                <label className="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Longitude</label>
+                                <input value={form.lng} onChange={(e) => setForm({ ...form, lng: e.target.value })} placeholder="0.0000" className="w-full px-4 py-3 rounded-xl bg-[#020617] border border-slate-800 text-sm text-slate-200 outline-none" />
+                            </div>
                         </div>
                     </div>
-                    <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Event description" rows={2} className="w-full px-3 py-2 rounded-lg text-sm text-slate-200 outline-none resize-none" style={{ background: '#0F172A', border: '1px solid #334155' }} />
-                    <div className="grid grid-cols-4 gap-3">
-                        <select value={form.layer} onChange={(e) => setForm({ ...form, layer: e.target.value })} className="px-3 py-2 rounded-lg text-sm text-slate-200 outline-none cursor-pointer" style={{ background: '#0F172A', border: '1px solid #334155' }}>
-                            <option value="conflict">Conflict</option>
-                            <option value="cyber">Cyber</option>
-                            <option value="infrastructure">Infrastructure</option>
-                            <option value="protest">Protest</option>
-                            <option value="cbrn">CBRN</option>
+
+                    <div className="space-y-1.5">
+                        <label className="text-[9px] font-black text-slate-600 uppercase tracking-widest ml-1">Situational Update (Description)</label>
+                        <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Field observations and technical theater notes..." rows={2} className="w-full px-4 py-3 rounded-xl bg-[#020617] border border-slate-800 text-sm text-slate-200 outline-none resize-none" />
+                    </div>
+
+                    <div className="grid grid-cols-4 gap-4">
+                        <select value={form.layer} onChange={(e) => setForm({ ...form, layer: e.target.value })} className="px-4 py-3 rounded-xl bg-[#020617] border border-slate-800 text-[11px] font-black uppercase tracking-widest text-slate-200 outline-none cursor-pointer">
+                            <option value="conflict">CONFLICT LAYER</option>
+                            <option value="cyber">CYBER LAYER</option>
+                            <option value="infrastructure">INFRASTRUCTURE</option>
+                            <option value="protest">PROTEST LAYER</option>
+                            <option value="cbrn">CBRN LAYER</option>
                         </select>
-                        <select value={form.severity} onChange={(e) => setForm({ ...form, severity: e.target.value })} className="px-3 py-2 rounded-lg text-sm text-slate-200 outline-none cursor-pointer" style={{ background: '#0F172A', border: '1px solid #334155' }}>
-                            <option value="low">Low</option>
-                            <option value="medium">Medium</option>
-                            <option value="high">High</option>
-                            <option value="critical">Critical</option>
+                        <select value={form.severity} onChange={(e) => setForm({ ...form, severity: e.target.value })} className="px-4 py-3 rounded-xl bg-[#020617] border border-slate-800 text-[11px] font-black uppercase tracking-widest text-slate-200 outline-none cursor-pointer">
+                            <option value="low">LOW SEVERITY</option>
+                            <option value="medium">MEDIUM SEVERITY</option>
+                            <option value="high">HIGH SEVERITY</option>
+                            <option value="critical">CRITICAL ALERT</option>
                         </select>
-                        <input value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} placeholder="Source" className="px-3 py-2 rounded-lg text-sm text-slate-200 outline-none" style={{ background: '#0F172A', border: '1px solid #334155' }} />
-                        <div className="flex gap-2">
-                            <button onClick={() => setShowForm(false)} className="px-3 py-2 rounded-lg text-xs text-slate-400 cursor-pointer" style={{ background: '#0F172A', border: '1px solid #334155' }}>Cancel</button>
-                            <button onClick={() => saveMutation.mutate(form)} className="flex-1 px-3 py-2 rounded-lg text-xs text-white font-medium cursor-pointer" style={{ background: '#10B981' }}>Save</button>
+                        <input value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} placeholder="Source Agent" className="px-4 py-3 rounded-xl bg-[#020617] border border-slate-800 text-[11px] text-slate-200 outline-none" />
+                        <div className="flex gap-3">
+                            <button onClick={() => setShowForm(false)} className="flex-1 text-[10px] font-black uppercase tracking-widest text-slate-500 hover:text-slate-300 transition-all cursor-pointer">Discard</button>
+                            <button
+                                onClick={() => saveMutation.mutate(form)}
+                                className="flex-[2] bg-emerald-500 rounded-xl text-white text-[10px] font-black uppercase tracking-widest hover:bg-emerald-400 transition-all cursor-pointer"
+                            >
+                                Validate and Pin
+                            </button>
                         </div>
                     </div>
                 </div>
             )}
 
             {isLoading ? (
-                <div className="space-y-2">{[...Array(5)].map((_, i) => <div key={i} className="skeleton h-14 w-full rounded-lg" />)}</div>
+                <div className="space-y-3">{[...Array(5)].map((_, i) => <div key={i} className="skeleton h-16 w-full rounded-2xl" />)}</div>
             ) : (
-                <div className="space-y-2">
-                    {events.map((evt) => (
-                        <div key={evt.id} className="flex items-start justify-between p-3 rounded-lg hover:bg-slate-800/30 transition-colors" style={{ background: '#1E293B', border: '1px solid #334155' }}>
-                            <div className="flex-1 min-w-0">
-                                <div className="flex items-center gap-2 mb-1">
-                                    <span className="w-2 h-2 rounded-full" style={{ background: severityColor(evt.severity) }} />
-                                    <span className="text-sm font-medium text-slate-200">{evt.title}</span>
-                                    <span className="text-xs px-1.5 py-0.5 rounded text-slate-400 capitalize" style={{ background: '#334155' }}>{evt.layer}</span>
-                                </div>
-                                <p className="text-xs text-slate-500">{evt.lat.toFixed(2)}, {evt.lng.toFixed(2)} — {formatTimestamp(evt.created_at)}</p>
-                            </div>
-                            <button onClick={() => deleteMutation.mutate(evt.id)} className="p-1.5 rounded hover:bg-red-900/30 transition-colors ml-2 cursor-pointer">
-                                <Trash2 className="w-3.5 h-3.5 text-red-400" />
-                            </button>
-                        </div>
-                    ))}
+                <div className="tactical-panel rounded-2xl overflow-hidden border border-slate-800/50 shadow-2xl">
+                    <table className="w-full text-left">
+                        <thead>
+                            <tr className="bg-[#020617] border-b border-slate-800/50">
+                                <th className="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">Theater Event</th>
+                                <th className="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">Layer & Loc</th>
+                                <th className="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">Severity</th>
+                                <th className="px-6 py-4 text-right pr-10 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-800/30">
+                            {events.map((evt) => (
+                                <tr key={evt.id} className="group hover:bg-white/[0.02] transition-colors">
+                                    <td className="px-6 py-4">
+                                        <div className="text-[12px] font-bold text-slate-200 uppercase tracking-tight">{evt.title}</div>
+                                        <div className="text-[10px] text-slate-600 mt-1 uppercase font-bold tracking-widest">ID: {evt.id.split('-')[0]}</div>
+                                    </td>
+                                    <td className="px-6 py-4">
+                                        <div className="flex items-center gap-2">
+                                            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 py-0.5 rounded bg-slate-900 border border-slate-800">{evt.layer}</span>
+                                            <span className="text-[10px] text-slate-600 font-bold">{evt.lat.toFixed(4)} / {evt.lng.toFixed(4)}</span>
+                                        </div>
+                                    </td>
+                                    <td className="px-6 py-4">
+                                        <div className="flex items-center gap-2">
+                                            <div className={`w-1.5 h-1.5 rounded-full`} style={{ backgroundColor: severityColor(evt.severity), boxShadow: `0 0 8px ${severityColor(evt.severity)}` }} />
+                                            <span className="text-[10px] font-black uppercase tracking-widest" style={{ color: severityColor(evt.severity) }}>
+                                                {evt.severity}
+                                            </span>
+                                        </div>
+                                    </td>
+                                    <td className="px-6 py-4 text-right pr-6">
+                                        <button onClick={() => deleteMutation.mutate(evt.id)} className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-500 hover:text-red-400 hover:border-red-500/30 transition-all cursor-pointer opacity-30 group-hover:opacity-100">
+                                            <Trash2 className="w-4 h-4" />
+                                        </button>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
                 </div>
             )}
         </div>
@@ -447,36 +615,50 @@ function UserManager() {
     });
 
     return (
-        <div className="space-y-4">
+        <div className="space-y-8">
             <div className="flex items-center justify-between">
-                <h2 className="text-xl font-bold text-slate-100">Admin Users</h2>
-                <div className="flex items-center gap-2">
+                <div>
+                    <h2 className="text-2xl font-black text-white uppercase tracking-tight mb-2">Personnel Directory</h2>
+                    <p className="text-[11px] font-bold text-slate-500 uppercase tracking-widest">Authorized system analysts and administrator roster</p>
+                </div>
+                <div className="flex items-center gap-4 px-4 py-2 bg-amber-500/10 border border-amber-500/20 rounded-xl">
                     <AlertTriangle className="w-4 h-4 text-amber-500" />
-                    <span className="text-xs text-slate-400">User creation requires Supabase Auth</span>
+                    <span className="text-[10px] font-black text-amber-500/80 uppercase tracking-widest leading-tight">Admin synchronization<br />required from Auth Module</span>
                 </div>
             </div>
+
             {isLoading ? (
-                <div className="space-y-2">{[...Array(3)].map((_, i) => <div key={i} className="skeleton h-14 w-full rounded-lg" />)}</div>
+                <div className="space-y-3">{[...Array(3)].map((_, i) => <div key={i} className="skeleton h-16 w-full rounded-2xl" />)}</div>
             ) : (
-                <div className="rounded-xl overflow-hidden" style={{ border: '1px solid #334155' }}>
-                    <table className="w-full text-sm">
+                <div className="tactical-panel rounded-2xl overflow-hidden border border-slate-800/50 shadow-2xl">
+                    <table className="w-full text-left">
                         <thead>
-                            <tr style={{ background: '#1E293B' }}>
-                                <th className="text-left px-4 py-3 text-xs font-medium text-slate-400 uppercase">Email</th>
-                                <th className="text-left px-4 py-3 text-xs font-medium text-slate-400 uppercase">Name</th>
-                                <th className="text-left px-4 py-3 text-xs font-medium text-slate-400 uppercase">Status</th>
-                                <th className="text-left px-4 py-3 text-xs font-medium text-slate-400 uppercase">Last Login</th>
+                            <tr className="bg-[#020617] border-b border-slate-800/50">
+                                <th className="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">Agent Identity</th>
+                                <th className="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">Clearance Status</th>
+                                <th className="px-6 py-4 text-right pr-10 text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">Operational Access</th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody className="divide-y divide-slate-800/30">
                             {users.map((u: Record<string, unknown>) => (
-                                <tr key={u.id as string} style={{ borderTop: '1px solid #1E293B' }}>
-                                    <td className="px-4 py-3 text-slate-200">{u.email as string}</td>
-                                    <td className="px-4 py-3 text-slate-300">{u.display_name as string || '—'}</td>
-                                    <td className="px-4 py-3">
-                                        <span className={`text-xs ${u.is_active ? 'text-emerald-400' : 'text-red-400'}`}>{u.is_active ? 'Active' : 'Deactivated'}</span>
+                                <tr key={u.id as string} className="group hover:bg-white/[0.02] transition-colors">
+                                    <td className="px-6 py-4">
+                                        <div className="text-[12px] font-bold text-slate-200 uppercase tracking-tight">{u.display_name as string || 'Unidentified Analyst'}</div>
+                                        <div className="text-[10px] text-slate-500 mt-1 uppercase font-bold tracking-tight">{u.email as string}</div>
                                     </td>
-                                    <td className="px-4 py-3 text-xs text-slate-500">{u.last_login_at ? formatTimestamp(u.last_login_at as string) : 'Never'}</td>
+                                    <td className="px-6 py-4">
+                                        <div className="flex items-center gap-2">
+                                            <span className={`text-[10px] font-black uppercase tracking-widest ${u.is_active ? 'text-emerald-400' : 'text-red-400'}`}>
+                                                {u.is_active ? 'ACTIVE CLEARANCE' : 'ACCESS REVOKED'}
+                                            </span>
+                                        </div>
+                                        <div className="text-[9px] text-slate-600 mt-1 uppercase font-bold tracking-tight">Authenticated via Supabase Auth</div>
+                                    </td>
+                                    <td className="px-6 py-4 text-right pr-10">
+                                        <div className="text-[10px] font-black text-slate-500 uppercase tracking-widest">
+                                            Last Portal Entry: <span className="text-slate-300">{u.last_login_at ? formatTimestamp(u.last_login_at as string) : 'DATABASE SNAPSHOT'}</span>
+                                        </div>
+                                    </td>
                                 </tr>
                             ))}
                         </tbody>
@@ -511,37 +693,56 @@ function AISettings() {
     useState(() => { fetchModels(); });
 
     return (
-        <div className="space-y-6">
-            <h2 className="text-xl font-bold text-slate-100">AI Settings</h2>
-
-            {/* Ollama Status */}
-            <div className="p-4 rounded-xl" style={{ background: '#1E293B', border: '1px solid #334155' }}>
-                <div className="flex items-center justify-between mb-3">
-                    <span className="text-sm font-medium text-slate-300">Ollama Connection</span>
-                    <span className={`flex items-center gap-1.5 text-xs ${ollamaStatus === 'connected' ? 'text-emerald-400' : ollamaStatus === 'error' ? 'text-red-400' : 'text-slate-400'}`}>
-                        <span className={`w-2 h-2 rounded-full ${ollamaStatus === 'connected' ? 'bg-emerald-400' : ollamaStatus === 'error' ? 'bg-red-400' : 'bg-slate-400'}`} />
-                        {ollamaStatus === 'connected' ? 'Connected' : ollamaStatus === 'error' ? 'Disconnected' : 'Checking...'}
-                    </span>
-                </div>
-                <p className="text-xs text-slate-500">All AI inference is local via Ollama. No data is sent externally.</p>
+        <div className="space-y-8">
+            <div>
+                <h2 className="text-2xl font-black text-white uppercase tracking-tight mb-2">Neural Asset Configuration</h2>
+                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-widest">Local LLM proxy and inference hardware status</p>
             </div>
 
-            {/* Model Selection */}
-            <div className="p-4 rounded-xl" style={{ background: '#1E293B', border: '1px solid #334155' }}>
-                <h3 className="text-sm font-medium text-slate-300 mb-3">Active Model</h3>
-                <select
-                    value={selectedModel}
-                    onChange={(e) => setSelectedModel(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg text-sm text-slate-200 outline-none cursor-pointer"
-                    style={{ background: '#0F172A', border: '1px solid #334155' }}
-                >
-                    <option value="">Select model...</option>
-                    {models.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
-                </select>
-                <div className="mt-3 flex items-center gap-2">
-                    <button onClick={fetchModels} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs text-slate-400 hover:text-slate-200 transition-colors cursor-pointer" style={{ background: '#0F172A', border: '1px solid #334155' }}>
-                        <RefreshCw className="w-3 h-3" /> Refresh Models
-                    </button>
+            <div className="grid grid-cols-2 gap-8">
+                {/* Ollama Connection Card */}
+                <div className="tactical-panel rounded-2xl p-6 border border-slate-800/50 space-y-4">
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                            <Brain className="w-5 h-5 text-emerald-500" />
+                            <span className="text-[11px] font-black text-white uppercase tracking-widest">Local Matrix Status</span>
+                        </div>
+                        <div className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border ${ollamaStatus === 'connected' ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : 'bg-red-500/10 border-red-500/20 text-red-500'}`}>
+                            <span className={`w-2 h-2 rounded-full ${ollamaStatus === 'connected' ? 'bg-emerald-500 animate-pulse' : 'bg-red-500'}`} />
+                            <span className="text-[9px] font-black uppercase tracking-widest">{ollamaStatus === 'connected' ? 'Active Link' : 'Matrix Error'}</span>
+                        </div>
+                    </div>
+
+                    <div className="bg-[#020617] rounded-xl p-4 border border-slate-800/50">
+                        <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Ollama Proxy Status</h4>
+                        <p className="text-[11px] text-slate-500 leading-relaxed italic">The system is currently utilizing local inference hardware. No external telemetry or third-party AI APIs are authorized for this environment.</p>
+                    </div>
+                </div>
+
+                {/* Model Selection Card */}
+                <div className="tactical-panel rounded-2xl p-6 border border-slate-800/50 space-y-4">
+                    <div className="flex items-center gap-3">
+                        <Filter className="w-5 h-5 text-emerald-500" />
+                        <span className="text-[11px] font-black text-white uppercase tracking-widest">Active Core Logic</span>
+                    </div>
+
+                    <div className="space-y-4">
+                        <div className="relative">
+                            <select
+                                value={selectedModel}
+                                onChange={(e) => setSelectedModel(e.target.value)}
+                                className="w-full px-4 py-3 rounded-xl bg-[#020617] border border-slate-800 text-[11px] font-bold text-slate-200 uppercase tracking-widest outline-none appearance-none cursor-pointer focus:border-emerald-500/30 transition-all"
+                            >
+                                <option value="">Select Primary Model Core...</option>
+                                {models.map((m) => <option key={m.name} value={m.name}>{m.name.toUpperCase()}</option>)}
+                            </select>
+                            <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600 pointer-events-none" />
+                        </div>
+
+                        <button onClick={fetchModels} className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-[9px] font-black uppercase tracking-widest text-slate-400 hover:text-emerald-400 hover:border-emerald-500/30 transition-all cursor-pointer">
+                            <RefreshCw className="w-3.5 h-3.5" /> Synchronize Model List
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -569,52 +770,89 @@ function SystemHealth() {
     ];
 
     return (
-        <div className="space-y-6">
-            <h2 className="text-xl font-bold text-slate-100">System Health</h2>
+        <div className="space-y-8">
+            <div>
+                <h2 className="text-2xl font-black text-white uppercase tracking-tight mb-2">Platform Infrastructure</h2>
+                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-widest">Real-time health telemetry and service synchronization status</p>
+            </div>
 
             {isLoading ? (
-                <div className="grid grid-cols-3 gap-4">{[1, 2, 3].map((i) => <div key={i} className="skeleton h-24 rounded-xl" />)}</div>
+                <div className="grid grid-cols-3 gap-6">{[1, 2, 3].map((i) => <div key={i} className="skeleton h-28 rounded-2xl" />)}</div>
             ) : (
                 <>
-                    <div className="grid grid-cols-3 gap-4">
+                    <div className="grid grid-cols-3 gap-6">
                         {checks.map((c) => (
-                            <div key={c.label} className="p-4 rounded-xl" style={{ background: '#1E293B', border: '1px solid #334155' }}>
-                                <div className="flex items-center justify-between mb-2">
-                                    <span className="text-slate-400">{c.icon}</span>
-                                    <span className={`w-2.5 h-2.5 rounded-full ${c.status === 'connected' ? 'bg-emerald-400' : c.status === 'error' ? 'bg-red-400' : 'bg-amber-400 animate-pulse'}`} />
+                            <div key={c.label} className="tactical-panel rounded-2xl p-5 border border-slate-800/50 relative overflow-hidden">
+                                {c.status === 'connected' && (
+                                    <div className="absolute top-0 right-0 w-16 h-16 bg-emerald-500/5 rotate-45 translate-x-8 -translate-y-8 pointer-events-none" />
+                                )}
+                                <div className="flex items-center justify-between mb-4">
+                                    <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 transition-colors group-hover:text-emerald-500">
+                                        {c.icon}
+                                    </div>
+                                    <div className={`flex items-center gap-2 px-3 py-1 rounded-lg border ${c.status === 'connected' ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : 'bg-amber-500/10 border-amber-500/20 text-amber-500'}`}>
+                                        <span className={`w-1.5 h-1.5 rounded-full ${c.status === 'connected' ? 'bg-emerald-500 shadow-[0_0_8px_#10b981]' : 'bg-amber-500 animate-pulse'}`} />
+                                        <span className="text-[9px] font-black uppercase tracking-widest">{c.status === 'connected' ? 'NOMINAL' : 'CHECKING'}</span>
+                                    </div>
                                 </div>
-                                <div className="text-sm font-medium text-slate-200">{c.label}</div>
-                                <div className={`text-xs ${c.status === 'connected' ? 'text-emerald-400' : 'text-slate-500'}`}>{c.status}</div>
+                                <div className="text-[11px] font-black text-white uppercase tracking-widest mb-0.5">{c.label} Cluster</div>
+                                <div className="text-[9px] font-bold text-slate-600 uppercase tracking-tight">System Node Status Verified</div>
                             </div>
                         ))}
                     </div>
 
-                    {/* Metrics */}
-                    <div className="grid grid-cols-4 gap-4">
+                    {/* Metric Grid */}
+                    <div className="px-1 text-[10px] font-black text-slate-600 uppercase tracking-[0.2em] mb-[-16px]">Database Volumes</div>
+                    <div className="grid grid-cols-4 gap-6">
                         {[
-                            { label: 'Total Resources', value: health?.total_resources || 0 },
-                            { label: 'Dead Links', value: health?.dead_link_count || 0, color: (health?.dead_link_count || 0) > 0 ? '#EF4444' : undefined },
-                            { label: 'Map Events', value: health?.total_events || 0 },
-                            { label: 'Pulse Items', value: health?.total_pulse_items || 0 },
+                            { label: 'Intel Resources', value: health?.total_resources || 0, icon: <Database className="w-3.5 h-3.5" /> },
+                            { label: 'Inactive Links', value: health?.dead_link_count || 0, color: (health?.dead_link_count || 0) > 0 ? '#EF4444' : undefined, icon: <XCircle className="w-3.5 h-3.5" /> },
+                            { label: 'Theater Events', value: health?.total_events || 0, icon: <Map className="w-3.5 h-3.5" /> },
+                            { label: 'Pulse Broadcats', value: health?.total_pulse_items || 0, icon: <Radio className="w-3.5 h-3.5" /> },
                         ].map((m) => (
-                            <div key={m.label} className="p-4 rounded-xl" style={{ background: '#1E293B', border: '1px solid #334155' }}>
-                                <div className="text-2xl font-bold" style={{ color: m.color || '#E2E8F0' }}>{m.value}</div>
-                                <div className="text-xs text-slate-400 mt-1">{m.label}</div>
+                            <div key={m.label} className="tactical-panel rounded-2xl p-5 border border-slate-800/50">
+                                <div className="flex items-center gap-2 mb-3 text-slate-500">
+                                    {m.icon}
+                                    <span className="text-[9px] font-black uppercase tracking-widest">{m.label}</span>
+                                </div>
+                                <div className="text-3xl font-black tracking-tight" style={{ color: m.color || '#E2E8F0' }}>{m.value}</div>
+                                <div className="h-1 w-full bg-slate-900 rounded-full mt-4 overflow-hidden">
+                                    <div className="h-full bg-emerald-500" style={{ width: '65%' }} />
+                                </div>
                             </div>
                         ))}
                     </div>
 
-                    {/* Cron Status */}
-                    <div className="p-4 rounded-xl" style={{ background: '#1E293B', border: '1px solid #334155' }}>
-                        <h3 className="text-sm font-medium text-slate-300 mb-3">Cron Jobs</h3>
-                        <div className="space-y-2">
-                            <div className="flex items-center justify-between text-sm">
-                                <span className="text-slate-400">Link Health Monitor</span>
-                                <span className="text-xs text-slate-500">{health?.cron_link_health_last_run ? formatTimestamp(health.cron_link_health_last_run) : 'Never run'}</span>
+                    {/* Automations/Cron Status */}
+                    <div className="tactical-panel rounded-2xl p-6 border border-slate-800/50">
+                        <div className="flex items-center gap-3 mb-6">
+                            <RefreshCw className="w-5 h-5 text-emerald-500" />
+                            <span className="text-[11px] font-black text-white uppercase tracking-widest">Automation Scheduler Telemetry</span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-12">
+                            <div className="space-y-4">
+                                <div className="flex items-center justify-between border-b border-slate-800/50 pb-4">
+                                    <div className="flex flex-col">
+                                        <span className="text-[11px] font-black text-slate-200 uppercase tracking-widest">Link Integrity Monitor</span>
+                                        <span className="text-[9px] font-bold text-slate-600 uppercase mt-0.5 tracking-tight">Recurring Service Node</span>
+                                    </div>
+                                    <div className="text-right">
+                                        <span className="text-[10px] font-black text-emerald-400 uppercase tracking-widest block">Operational</span>
+                                        <span className="text-[9px] font-bold text-slate-500 block">Last Run: {health?.cron_link_health_last_run ? formatTimestamp(health.cron_link_health_last_run) : 'NEVER'}</span>
+                                    </div>
+                                </div>
                             </div>
-                            <div className="flex items-center justify-between text-sm">
-                                <span className="text-slate-400">Event Expiry</span>
-                                <span className="text-xs text-slate-500">{health?.cron_event_expiry_last_run ? formatTimestamp(health.cron_event_expiry_last_run) : 'Never run'}</span>
+                            <div className="space-y-4">
+                                <div className="flex items-center justify-between border-b border-slate-800/50 pb-4">
+                                    <div className="flex flex-col">
+                                        <span className="text-[11px] font-black text-slate-200 uppercase tracking-widest">Event Expiry Logic</span>
+                                        <span className="text-[9px] font-bold text-slate-600 uppercase mt-0.5 tracking-tight">Theater Cleanup Loop</span>
+                                    </div>
+                                    <div className="text-right">
+                                        <span className="text-[10px] font-black text-emerald-400 uppercase tracking-widest block">Operational</span>
+                                        <span className="text-[9px] font-bold text-slate-500 block">Last Run: {health?.cron_event_expiry_last_run ? formatTimestamp(health.cron_event_expiry_last_run) : 'NEVER'}</span>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>

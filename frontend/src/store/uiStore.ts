@@ -6,8 +6,10 @@ interface UIState {
     // Pane collapse
     vaultCollapsed: boolean;
     pulseCollapsed: boolean;
+    casesCollapsed: boolean;
     toggleVault: () => void;
     togglePulse: () => void;
+    toggleCases: () => void;
 
     // Map state
     mapCenter: [number, number];
@@ -44,8 +46,10 @@ interface UIState {
 export const useUIStore = create<UIState>((set) => ({
     vaultCollapsed: false,
     pulseCollapsed: false,
+    casesCollapsed: true, // Cases usually start closed
     toggleVault: () => set((s) => ({ vaultCollapsed: !s.vaultCollapsed })),
     togglePulse: () => set((s) => ({ pulseCollapsed: !s.pulseCollapsed })),
+    toggleCases: () => set((s) => ({ casesCollapsed: !s.casesCollapsed })),
 
     mapCenter: [35.0, 38.0],
     mapZoom: 3,

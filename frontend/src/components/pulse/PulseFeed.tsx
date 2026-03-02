@@ -1,131 +1,158 @@
 import { usePulseItems } from '@/hooks/useIntelligence';
 import { useUIStore } from '@/store/uiStore';
-import { severityColor, formatTimestamp, truncateText, getProxyUrl } from '@/lib/utils';
+import { severityColor, formatTimestamp, truncateText } from '@/lib/utils';
 import type { Severity } from '@/types/events';
-import {
-    Radio, Brain, MapPin, ExternalLink, Filter
-} from 'lucide-react';
+import { Radio, Brain, MapPin, Pause, Play, Bookmark, Activity } from 'lucide-react';
+import { useState } from 'react';
+import { useSaveToCase } from '@/hooks/useCases';
 
 const severities: { id: Severity | 'all'; label: string }[] = [
     { id: 'all', label: 'All' },
-    { id: 'critical', label: 'Critical' },
-    { id: 'high', label: 'High' },
-    { id: 'medium', label: 'Medium' },
     { id: 'low', label: 'Low' },
+    { id: 'medium', label: 'Med' },
+    { id: 'high', label: 'High' },
+    { id: 'critical', label: 'Crit' },
 ];
 
 export default function PulseFeed() {
     const { pulseSeverityFilter, setPulseSeverityFilter, sendToAI } = useUIStore();
     const { data: items = [], isLoading } = usePulseItems(pulseSeverityFilter);
+    const [isPaused, setIsPaused] = useState(false);
+    const { mutate: saveToCase } = useSaveToCase();
+    const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
+
+    const handleSave = (item: any) => {
+        saveToCase({
+            item_type: 'pulse',
+            item_id: item.id,
+            label: item.title,
+            notes: `Source: ${item.source_name || 'Pulse'}`,
+        }, {
+            onSuccess: () => {
+                setSavedIds(prev => new Set(prev).add(item.id));
+                setTimeout(() => {
+                    setSavedIds(prev => {
+                        const next = new Set(prev);
+                        next.delete(item.id);
+                        return next;
+                    });
+                }, 2000);
+            }
+        });
+    };
 
     return (
-        <div className="h-full flex flex-col overflow-hidden">
+        <div className="h-full flex flex-col bg-slate-950/40 backdrop-blur-xl border-l border-slate-800/50 relative overflow-hidden group/feed">
             {/* Header */}
-            <div className="p-3 flex-shrink-0" style={{ borderBottom: '1px solid #1E293B' }}>
-                <div className="flex items-center gap-2 mb-3">
-                    <div className="relative">
-                        <Radio className="w-4 h-4 text-emerald-500" />
-                        <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
+            <div className="p-5 flex items-center justify-between border-b border-slate-800/30">
+                <div className="flex items-center gap-3">
+                    <div className="p-2 rounded bg-emerald-500/10 border border-emerald-500/20">
+                        <Activity className="w-4 h-4 text-emerald-500" />
                     </div>
-                    <span className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Live Pulse</span>
-                    <span className="text-[10px] text-slate-500 ml-auto">{items.length} items</span>
+                    <div>
+                        <h2 className="text-sm font-black tracking-widest text-white uppercase font-mono">Signal Pulse</h2>
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                            <span className={`w-1.5 h-1.5 rounded-full ${isPaused ? 'bg-slate-600' : 'bg-emerald-500 animate-pulse shadow-[0_0_8px_#10b981]'}`} />
+                            <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-emerald-500/70 font-mono">Live Ingest</span>
+                        </div>
+                    </div>
                 </div>
+                <button
+                    onClick={() => setIsPaused(!isPaused)}
+                    className="p-2 rounded bg-slate-900 border border-slate-800 text-slate-500 hover:text-white transition-all cursor-pointer"
+                >
+                    {isPaused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+                </button>
+            </div>
 
-                {/* Severity filter */}
+            {/* Severity Filters HUD */}
+            <div className="px-5 py-3 flex items-center justify-between bg-slate-900/20 border-b border-slate-800/30">
                 <div className="flex items-center gap-1">
-                    <Filter className="w-3 h-3 text-slate-500 mr-1" />
                     {severities.map((s) => (
                         <button
                             key={s.id}
                             onClick={() => setPulseSeverityFilter(s.id)}
-                            className={`px-2 py-0.5 rounded text-[10px] transition-colors cursor-pointer ${pulseSeverityFilter === s.id
-                                    ? 'font-medium'
-                                    : 'text-slate-600 hover:text-slate-400'
+                            className={`px-2 py-1 rounded text-[9px] font-black uppercase tracking-widest transition-all font-mono ${pulseSeverityFilter === s.id
+                                    ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400'
+                                    : 'text-slate-600 hover:text-slate-400 border border-transparent'
                                 }`}
-                            style={
-                                pulseSeverityFilter === s.id
-                                    ? { background: `${s.id !== 'all' ? severityColor(s.id) : '#10B981'}15`, color: s.id !== 'all' ? severityColor(s.id) : '#10B981' }
-                                    : {}
-                            }
                         >
                             {s.label}
                         </button>
                     ))}
                 </div>
+                <span className="text-[8px] font-bold text-slate-700 font-mono uppercase tracking-widest">
+                    Buffer: {items.length}
+                </span>
             </div>
 
-            {/* Feed */}
-            <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
+            {/* Feed List */}
+            <div className="flex-1 overflow-y-auto px-5 space-y-4 py-6 scrollbar-thin">
                 {isLoading ? (
-                    [...Array(8)].map((_, i) => <div key={i} className="skeleton h-28 rounded-lg" />)
+                    [...Array(6)].map((_, i) => <div key={i} className="skeleton h-32 rounded-lg opacity-20" />)
                 ) : items.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center h-32 text-center px-4">
-                        <Radio className="w-6 h-6 text-slate-700 mb-2" />
-                        <p className="text-xs text-slate-600">No pulse items.</p>
-                        <p className="text-[10px] text-slate-700">Items are added via the Admin Panel.</p>
+                    <div className="flex flex-col items-center justify-center h-48 text-center opacity-40">
+                        <Radio className="w-10 h-10 text-slate-800 mb-3 animate-flicker" />
+                        <p className="text-[10px] text-slate-600 font-black uppercase tracking-[0.2em] font-mono">No Active Signals Detected</p>
                     </div>
                 ) : (
                     items.map((item) => (
                         <div
                             key={item.id}
-                            className="p-3 rounded-lg transition-all hover:bg-slate-800/30 animate-fade-in"
-                            style={{ background: '#1E293B', border: '1px solid rgba(51,65,85,0.5)' }}
+                            className="group/item relative bg-slate-900/40 border border-slate-800/50 rounded-lg p-5 transition-all hover:bg-slate-800/40 hover:border-emerald-500/30 animate-fade-in"
                         >
-                            {/* Severity + time */}
-                            <div className="flex items-center justify-between mb-1.5">
-                                <div className="flex items-center gap-1.5">
-                                    <span
-                                        className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold uppercase tracking-wide ${item.severity === 'critical' ? 'animate-severity-pulse' : ''
-                                            }`}
-                                        style={{
-                                            background: `${severityColor(item.severity)}15`,
-                                            color: severityColor(item.severity),
-                                        }}
-                                    >
-                                        {item.severity}
+                            {/* Decorative HUD Corners */}
+                            <div className="hud-corner hud-corner-tl opacity-0 group-hover/item:opacity-100 transition-opacity" />
+                            <div className="hud-corner hud-corner-tr opacity-0 group-hover/item:opacity-100 transition-opacity" />
+                            <div className="hud-corner hud-corner-bl opacity-0 group-hover/item:opacity-100 transition-opacity" />
+                            <div className="hud-corner hud-corner-br opacity-0 group-hover/item:opacity-100 transition-opacity" />
+
+                            <div className="flex items-center justify-between mb-3 font-mono">
+                                <div className="flex items-center gap-2">
+                                    <div
+                                        className="w-1.5 h-1.5 rounded-full animate-pulse"
+                                        style={{ backgroundColor: severityColor(item.severity), boxShadow: `0 0 8px ${severityColor(item.severity)}` }}
+                                    />
+                                    <span className="text-[9px] font-black uppercase tracking-widest text-slate-500">
+                                        {item.source_name || 'SIGNAL'}
                                     </span>
-                                    {item.source_name && (
-                                        <span className="text-[10px] px-1.5 py-0.5 rounded text-slate-500" style={{ background: '#334155' }}>
-                                            {item.source_name}
-                                        </span>
-                                    )}
                                 </div>
-                                <span className="text-[10px] text-slate-600">{formatTimestamp(item.created_at)}</span>
+                                <span className="text-[8px] font-bold text-slate-600 uppercase tracking-widest">
+                                    {formatTimestamp(item.created_at)}
+                                </span>
                             </div>
 
-                            {/* Title */}
-                            <h4 className="text-xs font-medium text-slate-200 mb-1 leading-snug">{item.title}</h4>
+                            <h4 className="text-[11px] font-black text-slate-200 leading-tight mb-3 group-hover/item:text-emerald-400 transition-colors uppercase tracking-tight font-mono">
+                                {item.title}
+                            </h4>
 
-                            {/* Content preview */}
-                            {item.content && (
-                                <p className="text-[11px] text-slate-500 leading-relaxed mb-2">
-                                    {truncateText(item.content, 280)}
-                                </p>
-                            )}
+                            <p className="text-[10px] text-slate-500 leading-relaxed line-clamp-2 mb-4 italic font-mono opacity-80">
+                                "{truncateText(item.content || '', 180)}"
+                            </p>
 
-                            {/* Actions */}
-                            <div className="flex items-center gap-1">
+                            <div className="flex items-center gap-2">
                                 <button
                                     onClick={() => sendToAI(item.content || item.title)}
-                                    className="flex items-center gap-1 px-2 py-1 rounded text-[10px] text-emerald-400 hover:bg-emerald-500/10 transition-colors cursor-pointer"
+                                    className="flex-1 flex items-center justify-center gap-2 py-2 rounded bg-slate-950 border border-slate-800 text-[9px] font-black text-slate-500 uppercase tracking-widest hover:text-emerald-400 hover:border-emerald-500/30 transition-all cursor-pointer font-mono"
                                 >
-                                    <Brain className="w-3 h-3" /> Summarize
+                                    <Brain className="w-3 h-3" />
+                                    Synthesize
                                 </button>
-                                {item.lat && item.lng && (
-                                    <button className="flex items-center gap-1 px-2 py-1 rounded text-[10px] text-blue-400 hover:bg-blue-500/10 transition-colors cursor-pointer">
-                                        <MapPin className="w-3 h-3" /> Pin to Map
-                                    </button>
-                                )}
-                                {item.source_url && (
-                                    <a
-                                        href={getProxyUrl(item.source_url)}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="flex items-center gap-1 px-2 py-1 rounded text-[10px] text-slate-500 hover:text-slate-300 transition-colors ml-auto"
-                                    >
-                                        <ExternalLink className="w-3 h-3" />
-                                    </a>
-                                )}
+                                <button
+                                    onClick={() => handleSave(item)}
+                                    className={`p-2 rounded border transition-all cursor-pointer ${savedIds.has(item.id)
+                                            ? 'bg-amber-500/10 border-amber-500/30 text-amber-500'
+                                            : 'bg-slate-950 border-slate-800 text-slate-600 hover:text-amber-400 hover:border-amber-500/30'
+                                        }`}
+                                >
+                                    <Bookmark className={`w-3.5 h-3.5 ${savedIds.has(item.id) ? 'fill-amber-500' : ''}`} />
+                                </button>
+                                <button
+                                    className="p-2 rounded bg-slate-950 border border-slate-800 text-slate-600 hover:text-emerald-400 hover:border-emerald-500/30 transition-all cursor-pointer"
+                                    title="Reference Geolocation"
+                                >
+                                    <MapPin className="w-3.5 h-3.5" />
+                                </button>
                             </div>
                         </div>
                     ))

@@ -1,55 +1,90 @@
 import type { VaultResource } from '@/types/vault';
 import { getProxyUrl } from '@/lib/utils';
-import { ExternalLink, CheckCircle2, XCircle, Clock, Bookmark } from 'lucide-react';
+import { Globe, FileText, Database, Shield, Bookmark, Circle } from 'lucide-react';
+import { useSaveToCase } from '@/hooks/useCases';
+import { useState } from 'react';
 
 interface Props {
     resource: VaultResource;
 }
 
 export default function ResourceCard({ resource }: Props) {
-    const statusIcon = {
-        active: <CheckCircle2 className="w-3 h-3 text-emerald-400" />,
-        dead: <XCircle className="w-3 h-3 text-red-400" />,
-        unchecked: <Clock className="w-3 h-3 text-slate-500" />,
+    const { mutate: saveToCase, isPending } = useSaveToCase();
+    const [isSaved, setIsSaved] = useState(false);
+
+    const statusColor = {
+        active: 'bg-emerald-500 shadow-[0_0_8px_#10b981] animate-pulse',
+        dead: 'bg-red-500 shadow-[0_0_8px_#ef4444]',
+        unchecked: 'bg-slate-700',
+    };
+
+    const typeIcon = {
+        Website: <Globe className="w-3.5 h-3.5" />,
+        PDF: <FileText className="w-3.5 h-3.5" />,
+        API: <Database className="w-3.5 h-3.5" />,
+        Tactics: <Shield className="w-3.5 h-3.5" />,
+    }[resource.source_type || 'Website'] || <Globe className="w-3.5 h-3.5" />;
+
+    const handleSave = (e: React.MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        saveToCase({
+            item_type: 'resource',
+            item_id: resource.id,
+            label: resource.title,
+            notes: `Category: ${resource.category}`,
+        }, {
+            onSuccess: () => {
+                setIsSaved(true);
+                setTimeout(() => setIsSaved(false), 2000);
+            }
+        });
     };
 
     return (
-        <div className="group p-2.5 rounded-lg transition-all hover:bg-slate-800/40 cursor-default" style={{ background: '#1E293B', border: '1px solid rgba(51,65,85,0.5)' }}>
-            <div className="flex items-start justify-between gap-2">
-                <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5 mb-1">
-                        {statusIcon[resource.link_status]}
-                        <span className="text-xs font-medium text-slate-200 truncate">{resource.title}</span>
+        <div className="group/res relative">
+            <a
+                href={getProxyUrl(resource.url)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between px-3 py-2 rounded border border-transparent hover:border-slate-800/50 hover:bg-slate-900/40 transition-all font-mono animate-fade-in group-hover/res:translate-x-1"
+            >
+                <div className="flex items-center gap-3 min-w-0 pr-10">
+                    <div className="text-slate-600 group-hover/res:text-emerald-500 transition-colors">
+                        {typeIcon}
                     </div>
-                    {resource.description && (
-                        <p className="text-[11px] text-slate-500 leading-relaxed line-clamp-2 mb-1.5">{resource.description}</p>
-                    )}
-                    <div className="flex items-center gap-1 flex-wrap">
-                        <span className="text-[10px] px-1.5 py-0.5 rounded text-slate-400" style={{ background: '#334155' }}>
-                            {resource.source_type}
+                    <div className="flex flex-col min-w-0">
+                        <span className="text-[10px] font-black text-slate-400 group-hover/res:text-emerald-400 transition-colors truncate uppercase tracking-tight">
+                            {resource.title}
                         </span>
-                        {resource.threat_tags?.map((tag) => (
-                            <span key={tag} className="text-[10px] px-1.5 py-0.5 rounded text-amber-400/80" style={{ background: 'rgba(245,158,11,0.08)' }}>
-                                {tag}
+                        <div className="flex items-center gap-2 mt-0.5">
+                            <span className="text-[8px] font-bold text-slate-700 uppercase tracking-widest">
+                                CID: {resource.id.slice(0, 8)}
                             </span>
-                        ))}
+                            <span className="text-[8px] font-bold text-slate-800 uppercase tracking-widest">
+                                // {resource.source_type}
+                            </span>
+                        </div>
                     </div>
                 </div>
-                <div className="flex flex-col items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <a
-                        href={getProxyUrl(resource.url)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="p-1 rounded hover:bg-slate-700 transition-colors"
-                        title="Open resource"
-                    >
-                        <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
-                    </a>
-                    <button className="p-1 rounded hover:bg-slate-700 transition-colors cursor-pointer" title="Save to Case Folder">
-                        <Bookmark className="w-3.5 h-3.5 text-slate-400" />
-                    </button>
+
+                <div className="flex items-center gap-3 pr-2">
+                    <div
+                        className={`w-1.5 h-1.5 rounded-full transition-all ${statusColor[resource.link_status]}`}
+                        title={`Link Status: ${resource.link_status}`}
+                    />
                 </div>
-            </div>
+            </a>
+
+            <button
+                onClick={handleSave}
+                disabled={isPending || isSaved}
+                className={`absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-md transition-all opacity-0 group-hover/res:opacity-100 ${isSaved ? 'text-amber-500' : 'text-slate-700 hover:text-amber-400 hover:bg-slate-950 border border-transparent hover:border-slate-800'
+                    }`}
+                title="Archive Node"
+            >
+                <Bookmark className={`w-3.5 h-3.5 ${isSaved ? 'fill-amber-500' : ''}`} />
+            </button>
         </div>
     );
 }

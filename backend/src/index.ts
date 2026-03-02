@@ -7,6 +7,7 @@ import { adminRoutes } from './routes/admin.js';
 import { healthRoutes } from './routes/health.js';
 import { startLinkHealthCron } from './cron/linkHealthCron.js';
 import { startEventExpiryCron } from './cron/eventExpiryCron.js';
+import { startOsintFeeder } from './cron/osintFeeder.js';
 
 const PORT = parseInt(process.env.PORT || '3001');
 
@@ -31,6 +32,7 @@ await app.register(healthRoutes, { prefix: '/api' });
 // Start cron jobs
 startLinkHealthCron();
 startEventExpiryCron();
+startOsintFeeder();
 
 // Start server
 try {

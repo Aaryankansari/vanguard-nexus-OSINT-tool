@@ -1,19 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState, useEffect, useMemo } from 'react';
 import { useUIStore } from '@/store/uiStore';
 import { useMapEvents } from '@/hooks/useIntelligence';
 import { layerColor, severityColor, formatTimestamp } from '@/lib/utils';
 import type { MapEvent, EventLayer } from '@/types/events';
 import {
-    Layers, Clock, Crosshair, Zap, Building2, Users, AlertTriangle,
-    X, ExternalLink, Brain, ChevronDown
+    Crosshair, Zap, Building2, Users, AlertTriangle,
+    X, Plus, Minus, Bookmark, Globe, Target
 } from 'lucide-react';
+import { useSaveToCase } from '@/hooks/useCases';
 
 const layerConfig: { id: EventLayer; label: string; icon: React.ReactNode }[] = [
-    { id: 'conflict', label: 'Conflict', icon: <Crosshair className="w-3 h-3" /> },
-    { id: 'cyber', label: 'Cyber', icon: <Zap className="w-3 h-3" /> },
-    { id: 'infrastructure', label: 'Infra', icon: <Building2 className="w-3 h-3" /> },
-    { id: 'protest', label: 'Protest', icon: <Users className="w-3 h-3" /> },
-    { id: 'cbrn', label: 'CBRN', icon: <AlertTriangle className="w-3 h-3" /> },
+    { id: 'conflict', label: 'Conflict events', icon: <Crosshair className="w-3.5 h-3.5" /> },
+    { id: 'cyber', label: 'Cyber events', icon: <Zap className="w-3.5 h-3.5" /> },
+    { id: 'infrastructure', label: 'Infrastructure events', icon: <Building2 className="w-3.5 h-3.5" /> },
+    { id: 'protest', label: 'Protest/Civil Unrest', icon: <Users className="w-3.5 h-3.5" /> },
+    { id: 'cbrn', label: 'CBRN Alerts', icon: <AlertTriangle className="w-3.5 h-3.5" /> },
 ];
 
 const timeFilters = [
@@ -27,178 +28,393 @@ export default function TacticalMap() {
     const mapContainerRef = useRef<HTMLDivElement>(null);
     const { activeLayers, timeFilter, toggleLayer, setTimeFilter, sendToAI } = useUIStore();
     const { data: events = [] } = useMapEvents(activeLayers, timeFilter);
-    const [selectedEvent, setSelectedEvent] = useState<MapEvent | null>(null);
-    const [mapLoaded, setMapLoaded] = useState(false);
 
-    // Render map markers as CSS dots on a dark canvas (works without Mapbox token)
+    const [selectedEvent, setSelectedEvent] = useState<MapEvent | null>(null);
+    const [zoom, setZoom] = useState(1);
+    const [pan, setPan] = useState({ x: 0, y: 0 });
+    const [countries, setCountries] = useState<any>(null);
+    const [isDragging, setIsDragging] = useState(false);
+    const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+
+    const { mutate: saveToCase } = useSaveToCase();
+    const [isSaved, setIsSaved] = useState(false);
+
+    // Fetch GeoJSON Borders
     useEffect(() => {
-        setMapLoaded(true);
+        fetch('/data/countries.json')
+            .then(res => res.json())
+            .then(data => setCountries(data))
+            .catch(err => console.error('Map: Border Data Failure:', err));
     }, []);
 
-    const projectToScreen = (lat: number, lng: number, width: number, height: number) => {
+    // Projection: Standard Mercator for Tactical Display
+    const project = (lat: number, lng: number, width: number, height: number) => {
+        // Clamp latitude to prevent Infinity at poles (Mercator limit ~85.05 deg)
+        const clat = Math.max(-85, Math.min(85, lat));
         const x = ((lng + 180) / 360) * width;
-        const latRad = (lat * Math.PI) / 180;
+        const latRad = (clat * Math.PI) / 180;
         const mercN = Math.log(Math.tan(Math.PI / 4 + latRad / 2));
         const y = height / 2 - (mercN * height) / (2 * Math.PI);
         return { x, y };
     };
 
+    // Inverse Projection (for interaction if needed later)
+    // const unproject = (x: number, y: number, width: number, height: number) => { ... }
+
+    const transformPos = (x: number, y: number) => {
+        return {
+            x: (x * zoom) + pan.x,
+            y: (y * zoom) + pan.y
+        };
+    };
+
+    // Generate Path Data for Countries
+    const countryPaths = useMemo(() => {
+        if (!countries || !mapContainerRef.current) return [];
+        const width = 1000; // Baseline width for paths
+        const height = 500; // Baseline height
+
+        return countries.features.map((f: any, idx: number) => {
+            if (!f.geometry) return null;
+
+            const renderCoords = (coords: any[]) => {
+                return coords.map((ring: any[]) => {
+                    const points = ring.map((p: any) => {
+                        const { x, y } = project(p[1], p[0], width, height);
+                        return `${x},${y}`;
+                    });
+                    return `M${points.join(' L')}Z`;
+                }).join(' ');
+            };
+
+            let pathData = '';
+            if (f.geometry.type === 'Polygon') {
+                pathData = renderCoords(f.geometry.coordinates);
+            } else if (f.geometry.type === 'MultiPolygon') {
+                pathData = f.geometry.coordinates.map((poly: any) => renderCoords(poly)).join(' ');
+            }
+
+            return { id: f.properties?.ISO3166 || idx, path: pathData, name: f.properties?.name };
+        }).filter(Boolean);
+    }, [countries]);
+
+    const handleWheel = (e: React.WheelEvent) => {
+        const delta = -e.deltaY * 0.001;
+        const newZoom = Math.max(0.5, Math.min(20, zoom + delta * zoom));
+
+        // Zoom towards mouse
+        if (mapContainerRef.current) {
+            const rect = mapContainerRef.current.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+
+            const dx = (mouseX - pan.x) / zoom;
+            const dy = (mouseY - pan.y) / zoom;
+
+            setPan({
+                x: mouseX - dx * newZoom,
+                y: mouseY - dy * newZoom
+            });
+        }
+
+        setZoom(newZoom);
+    };
+
+    const handleMouseDown = (e: React.MouseEvent) => {
+        if (e.button !== 0) return;
+        setIsDragging(true);
+        setDragStart({ x: e.clientX - pan.x, y: e.clientY - pan.y });
+    };
+
+    const handleMouseMove = (e: React.MouseEvent) => {
+        if (!isDragging) return;
+        setPan({
+            x: e.clientX - dragStart.x,
+            y: e.clientY - dragStart.y
+        });
+    };
+
+    const handleMouseUp = () => setIsDragging(false);
+
+    const handleSave = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        if (!selectedEvent) return;
+        saveToCase({
+            item_type: 'event',
+            item_id: selectedEvent.id,
+            label: selectedEvent.title,
+            notes: `Layer: ${selectedEvent.layer} | Source: ${selectedEvent.source}`,
+        }, {
+            onSuccess: () => {
+                setIsSaved(true);
+                setTimeout(() => setIsSaved(false), 2000);
+            }
+        });
+    };
+
     return (
-        <div className="relative w-full h-full overflow-hidden" style={{ background: '#020617' }}>
-            {/* Map background with grid */}
-            <div
-                ref={mapContainerRef}
-                className="absolute inset-0"
-                style={{
-                    background: `
-            radial-gradient(ellipse at 50% 40%, rgba(16,185,129,0.03) 0%, transparent 60%),
-            linear-gradient(180deg, #020617 0%, #0a1628 100%)
-          `,
-                }}
-            >
-                {/* Grid lines */}
-                <div className="absolute inset-0 opacity-[0.04]" style={{
-                    backgroundImage: `linear-gradient(rgba(16,185,129,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(16,185,129,0.5) 1px, transparent 1px)`,
-                    backgroundSize: '80px 80px',
+        <div
+            className="relative w-full h-full overflow-hidden bg-[#020617] select-none"
+            onWheel={handleWheel}
+            onMouseDown={handleMouseDown}
+            onMouseMove={handleMouseMove}
+            onMouseUp={handleMouseUp}
+            onMouseLeave={handleMouseUp}
+        >
+            {/* Tactical Grid Background (Static) */}
+            <div className="absolute inset-0 pointer-events-none opacity-20">
+                <div className="absolute inset-0" style={{
+                    backgroundImage: `
+                        linear-gradient(rgba(16,185,129,0.05) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(16,185,129,0.05) 1px, transparent 1px)
+                    `,
+                    backgroundSize: `${40 * zoom}px ${40 * zoom}px`,
+                    backgroundPosition: `${pan.x}px ${pan.y}px`
                 }} />
 
-                {/* Simple world outline for visual context */}
-                <svg className="absolute inset-0 w-full h-full opacity-[0.06]" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid meet">
-                    <ellipse cx="500" cy="250" rx="450" ry="200" fill="none" stroke="#10B981" strokeWidth="1" />
-                    <line x1="50" y1="250" x2="950" y2="250" stroke="#10B981" strokeWidth="0.5" />
-                    <line x1="500" y1="50" x2="500" y2="450" stroke="#10B981" strokeWidth="0.5" />
+                {/* Dynamic Horizon Line */}
+                <div className="absolute left-0 right-0 h-px bg-emerald-500/20 shadow-[0_0_10px_rgba(16,185,129,0.2)]" style={{ top: `${pan.y + (250 * zoom)}px` }} />
+                <div className="absolute top-0 bottom-0 w-px bg-emerald-500/20 shadow-[0_0_10px_rgba(16,185,129,0.2)]" style={{ left: `${pan.x + (500 * zoom)}px` }} />
+            </div>
+
+            <div ref={mapContainerRef} className="absolute inset-0 cursor-grab active:cursor-grabbing">
+                {/* Lat/Lng Coordinate Grid (Dynamic) */}
+                <svg className="absolute inset-0 w-full h-full pointer-events-none opacity-[0.05]">
+                    {/* Placeholder for meridian/parallel lines if needed */}
                 </svg>
 
-                {/* Event markers */}
-                {mapLoaded && mapContainerRef.current && events.map((evt) => {
-                    const container = mapContainerRef.current!;
-                    const pos = projectToScreen(evt.lat, evt.lng, container.clientWidth, container.clientHeight);
-                    return (
-                        <button
-                            key={evt.id}
-                            onClick={() => setSelectedEvent(evt)}
-                            className="absolute transform -translate-x-1/2 -translate-y-1/2 transition-all hover:scale-150 cursor-pointer z-10"
-                            style={{
-                                left: `${pos.x}px`,
-                                top: `${pos.y}px`,
-                            }}
-                            title={evt.title}
-                        >
-                            <div
-                                className={`w-3 h-3 rounded-full ${evt.severity === 'critical' ? 'animate-severity-pulse' : ''}`}
-                                style={{
-                                    background: layerColor(evt.layer),
-                                    boxShadow: `0 0 8px ${layerColor(evt.layer)}80`,
-                                }}
-                            />
-                        </button>
-                    );
-                })}
-            </div>
-
-            {/* Layer toggle toolbar */}
-            <div className="absolute top-3 left-3 z-20">
-                <div className="flex items-center gap-1 p-1 rounded-lg backdrop-blur-sm" style={{ background: 'rgba(15,23,42,0.85)', border: '1px solid #334155' }}>
-                    <div className="px-2 py-1 flex items-center gap-1.5">
-                        <Layers className="w-3.5 h-3.5 text-slate-400" />
-                        <span className="text-[10px] text-slate-400 uppercase tracking-wider font-medium">Layers</span>
-                    </div>
-                    {layerConfig.map((layer) => (
-                        <button
-                            key={layer.id}
-                            onClick={() => toggleLayer(layer.id)}
-                            className={`flex items-center gap-1 px-2 py-1 rounded text-[11px] transition-all cursor-pointer ${activeLayers.includes(layer.id) ? 'text-white font-medium' : 'text-slate-600'
-                                }`}
-                            style={activeLayers.includes(layer.id) ? { background: `${layerColor(layer.id)}20` } : {}}
-                        >
-                            <span className="w-1.5 h-1.5 rounded-full" style={{ background: activeLayers.includes(layer.id) ? layerColor(layer.id) : '#475569' }} />
-                            {layer.label}
-                        </button>
+                {/* World Borders SVG */}
+                <svg
+                    viewBox="0 0 1000 500"
+                    className="absolute inset-0 w-full h-full transition-transform duration-75 ease-out"
+                    style={{
+                        transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+                        transformOrigin: '0 0'
+                    }}
+                >
+                    {countryPaths.map((c: any, i: number) => (
+                        <path
+                            key={i}
+                            d={c.path}
+                            fill="rgba(16,185,129,0.03)"
+                            stroke="rgba(16,185,129,0.2)"
+                            strokeWidth={0.5 / zoom}
+                            className="hover:fill-[rgba(16,185,129,0.1)] transition-colors duration-300"
+                        />
                     ))}
-                </div>
-            </div>
+                </svg>
 
-            {/* Time filter */}
-            <div className="absolute top-3 right-3 z-20">
-                <div className="flex items-center gap-1 p-1 rounded-lg backdrop-blur-sm" style={{ background: 'rgba(15,23,42,0.85)', border: '1px solid #334155' }}>
-                    <Clock className="w-3.5 h-3.5 text-slate-400 ml-1" />
-                    {timeFilters.map((tf) => (
-                        <button
-                            key={tf.id}
-                            onClick={() => setTimeFilter(tf.id)}
-                            className={`px-2 py-1 rounded text-[11px] transition-all cursor-pointer ${timeFilter === tf.id ? 'text-emerald-400 font-medium' : 'text-slate-500 hover:text-slate-300'
-                                }`}
-                            style={timeFilter === tf.id ? { background: 'rgba(16,185,129,0.1)' } : {}}
-                        >
-                            {tf.label}
-                        </button>
-                    ))}
-                </div>
-            </div>
+                {/* Event Markers Layer */}
+                <div className="absolute inset-0 pointer-events-none">
+                    {events.map((evt) => {
+                        const { x, y } = project(evt.lat, evt.lng, 1000, 500);
+                        const pos = transformPos(x, y);
+                        const isSelected = selectedEvent?.id === evt.id;
 
-            {/* Event count badge */}
-            <div className="absolute bottom-3 left-3 z-20">
-                <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg backdrop-blur-sm" style={{ background: 'rgba(15,23,42,0.85)', border: '1px solid #334155' }}>
-                    <span className="text-[11px] text-slate-400">{events.length} events</span>
-                    <ChevronDown className="w-3 h-3 text-slate-500" />
-                </div>
-            </div>
+                        // Filter out points off-screen for performance
+                        if (pos.x < -100 || pos.y < -100 || pos.x > 2000 || pos.y > 1000) return null;
 
-            {/* Mapbox token hint */}
-            <div className="absolute bottom-3 right-3 z-20">
-                <div className="px-3 py-1.5 rounded-lg backdrop-blur-sm" style={{ background: 'rgba(15,23,42,0.85)', border: '1px solid #334155' }}>
-                    <span className="text-[10px] text-slate-600">Set VITE_MAPBOX_TOKEN for full map tiles</span>
-                </div>
-            </div>
+                        return (
+                            <button
+                                key={evt.id}
+                                onClick={(e) => { e.stopPropagation(); setSelectedEvent(evt); }}
+                                className={`absolute pointer-events-auto transform -translate-x-1/2 -translate-y-1/2 transition-all duration-300 z-10 ${isSelected ? 'scale-150' : 'hover:scale-125'}`}
+                                style={{ left: `${pos.x}px`, top: `${pos.y}px` }}
+                            >
+                                <div className="relative group">
+                                    {/* Pulse Effect */}
+                                    <div className={`absolute -inset-2 rounded-full opacity-20 animate-ping`} style={{ backgroundColor: layerColor(evt.layer) }} />
 
-            {/* Event Detail Sheet (side drawer) */}
-            {selectedEvent && (
-                <div className="absolute top-0 right-0 h-full w-96 z-30 animate-slide-in" style={{ background: '#0F172A', borderLeft: '1px solid #334155' }}>
-                    <div className="h-full flex flex-col overflow-hidden">
-                        <div className="flex items-center justify-between p-4" style={{ borderBottom: '1px solid #1E293B' }}>
-                            <div className="flex items-center gap-2">
-                                <span className="w-2.5 h-2.5 rounded-full" style={{ background: layerColor(selectedEvent.layer) }} />
-                                <span className="text-xs font-medium text-slate-400 uppercase">{selectedEvent.layer}</span>
-                            </div>
-                            <button onClick={() => setSelectedEvent(null)} className="p-1 rounded hover:bg-slate-800 cursor-pointer">
-                                <X className="w-4 h-4 text-slate-400" />
-                            </button>
-                        </div>
-                        <div className="flex-1 overflow-y-auto p-4 space-y-4">
-                            <h3 className="text-lg font-bold text-slate-100">{selectedEvent.title}</h3>
-                            <div className="flex items-center gap-2">
-                                <span className="text-xs px-2 py-0.5 rounded-full font-medium" style={{ background: `${severityColor(selectedEvent.severity)}20`, color: severityColor(selectedEvent.severity) }}>
-                                    {selectedEvent.severity.toUpperCase()}
-                                </span>
-                                <span className="text-xs text-slate-500">{formatTimestamp(selectedEvent.created_at)}</span>
-                            </div>
-                            <p className="text-sm text-slate-300 leading-relaxed">{selectedEvent.description}</p>
-                            <div className="text-xs text-slate-500">
-                                <span>📍 {selectedEvent.lat.toFixed(4)}, {selectedEvent.lng.toFixed(4)}</span>
-                            </div>
-                            {selectedEvent.source && (
-                                <div className="flex items-center gap-2 text-xs text-slate-400">
-                                    <span>Source: {selectedEvent.source}</span>
-                                    {selectedEvent.source_url && (
-                                        <a href={selectedEvent.source_url} target="_blank" rel="noopener noreferrer" className="text-emerald-400 hover:underline flex items-center gap-1">
-                                            <ExternalLink className="w-3 h-3" /> View
-                                        </a>
+                                    {/* Marker Icon */}
+                                    <div
+                                        className={`w-3 h-3 rounded-sm rotate-45 border border-white/50 backdrop-blur-sm shadow-[0_0_10px_rgba(0,0,0,0.5)] flex items-center justify-center`}
+                                        style={{
+                                            backgroundColor: layerColor(evt.layer),
+                                            boxShadow: `0 0 8px ${layerColor(evt.layer)}`
+                                        }}
+                                    >
+                                        <div className="w-1 h-1 bg-white rounded-full" />
+                                    </div>
+
+                                    {/* Minimal Label (Zoom Dependent) */}
+                                    {zoom > 3 && !isSelected && (
+                                        <div className="absolute left-4 top-1/2 -translate-y-1/2 whitespace-nowrap bg-black/80 border border-white/10 px-1.5 py-0.5 rounded text-[8px] text-white/70 backdrop-blur-md opacity-0 group-hover:opacity-100 transition-opacity">
+                                            {evt.title.split('(')[0]}
+                                        </div>
                                     )}
                                 </div>
-                            )}
-                        </div>
-                        <div className="p-4 flex gap-2" style={{ borderTop: '1px solid #1E293B' }}>
-                            <button
-                                onClick={() => { sendToAI(selectedEvent.description || selectedEvent.title); setSelectedEvent(null); }}
-                                className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-medium text-white cursor-pointer"
-                                style={{ background: 'linear-gradient(135deg, #10B981, #059669)' }}
-                            >
-                                <Brain className="w-3.5 h-3.5" /> Send to AI
                             </button>
+                        );
+                    })}
+                </div>
+            </div>
+
+            {/* Event Details Overlay (Tactical HUD Style) */}
+            {selectedEvent && (
+                <div className="absolute right-6 top-6 w-80 bg-slate-950/90 backdrop-blur-xl border border-emerald-500/30 rounded-lg shadow-[0_0_40px_rgba(0,0,0,0.5)] p-5 animate-in fade-in slide-in-from-right-4 z-50 overflow-hidden group">
+                    {/* Decorative HUD Corners */}
+                    <div className="hud-corner hud-corner-tl" />
+                    <div className="hud-corner hud-corner-tr" />
+                    <div className="hud-corner hud-corner-bl" />
+                    <div className="hud-corner hud-corner-br" />
+
+                    {/* Glitch Overlay Effect */}
+                    <div className="absolute inset-0 pointer-events-none opacity-0 group-hover:opacity-[0.03] bg-[url('https://grainy-gradients.vercel.app/noise.svg')] bg-repeat" />
+
+                    <div className="flex justify-between items-start mb-3">
+                        <div
+                            className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5"
+                            style={{ backgroundColor: `${severityColor(selectedEvent.severity)}20`, color: severityColor(selectedEvent.severity) }}
+                        >
+                            <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ backgroundColor: severityColor(selectedEvent.severity) }} />
+                            {selectedEvent.severity} Priority
                         </div>
+                        <button onClick={() => setSelectedEvent(null)} className="p-1 hover:bg-white/10 rounded-full transition-colors">
+                            <X className="w-4 h-4 text-slate-400" />
+                        </button>
+                    </div>
+
+                    <h3 className="text-emerald-50 font-medium text-lg leading-tight mb-2 selection:bg-emerald-500/30">
+                        {selectedEvent.title}
+                    </h3>
+
+                    <div className="flex flex-wrap gap-2 mb-4">
+                        <div className="px-2 py-1 bg-white/5 rounded border border-white/10 text-[10px] text-slate-400 flex items-center gap-1.5 uppercase tracking-tight">
+                            {layerConfig.find(l => l.id === selectedEvent.layer)?.icon}
+                            {selectedEvent.layer}
+                        </div>
+                        <div className="px-2 py-1 bg-white/5 rounded border border-white/10 text-[10px] text-slate-400 flex items-center gap-1.5 uppercase tracking-tight font-mono">
+                            <Globe className="w-3 h-3" />
+                            {selectedEvent.lat.toFixed(4)}, {selectedEvent.lng.toFixed(4)}
+                        </div>
+                    </div>
+
+                    <p className="text-slate-300 text-sm mb-4 leading-relaxed line-clamp-4 bg-slate-900/50 p-2 rounded italic border-l-2 border-emerald-500/30">
+                        "{selectedEvent.description}"
+                    </p>
+
+                    <div className="grid grid-cols-2 gap-3 mb-4">
+                        <div>
+                            <div className="text-[10px] text-slate-500 uppercase font-bold mb-1">Source Node</div>
+                            <div className="text-xs text-emerald-400/80 font-mono truncate">{selectedEvent.source || 'Unknown'}</div>
+                        </div>
+                        <div>
+                            <div className="text-[10px] text-slate-500 uppercase font-bold mb-1">Observation Time</div>
+                            <div className="text-xs text-slate-300 font-mono">{formatTimestamp(selectedEvent.created_at)}</div>
+                        </div>
+                    </div>
+
+                    <div className="flex gap-2 pt-2 border-t border-white/5">
+                        <button
+                            onClick={() => sendToAI(`Analyze this tactical event: ${selectedEvent.title}. Context: ${selectedEvent.description}. Location: ${selectedEvent.lat}, ${selectedEvent.lng}.`)}
+                            className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded text-xs font-bold transition-all shadow-lg shadow-emerald-900/20 flex items-center justify-center gap-2"
+                        >
+                            <Zap className="w-3.5 h-3.5" />
+                            AI Synthesis
+                        </button>
+                        <button
+                            onClick={handleSave}
+                            disabled={isSaved}
+                            className={`p-2 rounded border transition-all flex items-center justify-center gap-2 text-xs font-medium ${isSaved
+                                ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-400'
+                                : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10 hover:border-white/20'
+                                }`}
+                        >
+                            <Bookmark className={`w-4 h-4 ${isSaved ? 'fill-current' : ''}`} />
+                            {isSaved ? 'Secured' : ''}
+                        </button>
                     </div>
                 </div>
             )}
+
+            {/* Map Controls (Tactical Style) */}
+            <div className="absolute left-6 bottom-8 flex flex-col gap-3 z-30">
+                <div className="flex flex-col bg-slate-950/90 border border-white/10 rounded overflow-hidden shadow-2xl backdrop-blur-md">
+                    <button
+                        onClick={() => {
+                            const newZoom = Math.min(20, zoom + 0.5);
+                            setZoom(newZoom);
+                        }}
+                        className="p-3 hover:bg-emerald-500/20 text-slate-400 hover:text-emerald-400 transition-all border-b border-white/5"
+                    >
+                        <Plus className="w-4 h-4" />
+                    </button>
+                    <button
+                        onClick={() => {
+                            const newZoom = Math.max(0.5, zoom - 0.5);
+                            setZoom(newZoom);
+                        }}
+                        className="p-3 hover:bg-emerald-500/20 text-slate-400 hover:text-emerald-400 transition-all"
+                    >
+                        <Minus className="w-4 h-4" />
+                    </button>
+                </div>
+                <button
+                    onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }}
+                    className="p-3 bg-slate-950/90 border border-white/10 rounded shadow-2xl backdrop-blur-md text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/20 transition-all"
+                >
+                    <Globe className="w-4 h-4" />
+                </button>
+            </div>
+
+            {/* Layer Legend & Projection Stats */}
+            <div className="absolute right-6 bottom-8 flex flex-col items-end gap-3 z-30 pointer-events-none">
+                <div className="bg-slate-950/90 border border-white/10 rounded px-3 py-2 shadow-2xl backdrop-blur-md text-[10px] font-mono flex flex-col gap-1">
+                    <div className="flex items-center justify-between gap-4 text-emerald-500/70 uppercase">
+                        <span>Grid Status</span>
+                        <span className="flex items-center gap-1.5"><div className="w-1 h-1 bg-emerald-500 rounded-full animate-pulse" /> Nominal</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4 text-slate-500">
+                        <span>Zoom Lvl</span>
+                        <span>{(zoom * 100).toFixed(0)}%</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4 text-slate-500">
+                        <span>Signals</span>
+                        <span>{events.length} Active</span>
+                    </div>
+                </div>
+
+                <div className="flex flex-wrap justify-end gap-2 max-w-sm pointer-events-auto">
+                    {layerConfig.map((layer) => {
+                        const isActive = activeLayers.includes(layer.id);
+                        return (
+                            <button
+                                key={layer.id}
+                                onClick={() => toggleLayer(layer.id)}
+                                className={`flex items-center gap-2 px-2.5 py-1.5 rounded text-[10px] font-bold uppercase transition-all border ${isActive
+                                    ? 'bg-slate-900 border-emerald-500/50 text-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.15)]'
+                                    : 'bg-slate-950/80 border-white/10 text-slate-500 hover:text-slate-300'
+                                    }`}
+                            >
+                                <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: layerColor(layer.id), opacity: isActive ? 1 : 0.3 }} />
+                                {layer.label}
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
+
+            {/* Time Filter Overlay */}
+            <div className="absolute left-1/2 bottom-8 -translate-x-1/2 flex items-center bg-slate-950/90 border border-white/10 rounded-full px-1 py-1 shadow-2xl backdrop-blur-md z-30">
+                {timeFilters.map((f) => (
+                    <button
+                        key={f.id}
+                        onClick={() => setTimeFilter(f.id)}
+                        className={`px-4 py-1.5 rounded-full text-[10px] font-bold uppercase transition-all ${timeFilter === f.id
+                            ? 'bg-emerald-600 text-white shadow-lg'
+                            : 'text-slate-500 hover:text-slate-300'
+                            }`}
+                    >
+                        {f.label}
+                    </button>
+                ))}
+            </div>
+
+            {/* Crosshair Cursor Overlay */}
+            <div className="absolute inset-0 pointer-events-none opacity-10">
+                <div className="absolute left-1/2 top-0 bottom-0 w-px bg-emerald-500" />
+                <div className="absolute top-1/2 left-0 right-0 h-px bg-emerald-500" />
+            </div>
         </div>
     );
 }

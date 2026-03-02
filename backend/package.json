@@ -4,7 +4,7 @@
   "description": "Vanguard Nexus OSINT Platform Backend",
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
+    "dev": "tsx watch --env-file=.env src/index.ts",
     "start": "tsx src/index.ts",
     "build": "tsc"
   },
