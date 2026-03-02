@@ -108,8 +108,8 @@ vanguard-nexus/
 
 ## 🔒 Security
 
-- **Seamless Access** — All auth gates removed for direct platform use
-- **No external AI APIs** — All inference runs through local Ollama
+- **Seamless Access**  All auth gates removed for direct platform use
+- **No external AI APIs**  All inference runs through local Ollama
 - **No authentication headers required** for API calls
 - **Row Level Security** updated to allow public access for all tables
 - **Proxy-aware links** to protect analyst IP addresses
@@ -124,10 +124,10 @@ vanguard-nexus/
 | **The Vault** | Searchable directory of OSINT tools, datasets, papers, and tactics |
 | **Tactical Map** | Geospatial event display with layer toggles and time filtering |
 | **Live Pulse Feed** | Real-time intelligence stream with severity classification |
-| **AI Synthesis** | Summarize, translate, extract threats, analyze tone — all local |
+| **AI Synthesis** | Summarize, translate, extract threats, analyze tone  all local |
 | **Admin Panel** | Full CRUD for vault, pulse, map, users, AI settings, system health |
 | **Case Folders** | Personal analyst workspace for saved items with encrypted notes |
 
 ---
 
-*Vanguard Nexus v2.0 — No external AI — Local inference only*
+*Vanguard Nexus v2.0  No external AI  Local inference only*
