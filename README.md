@@ -1,7 +1,19 @@
 # VANGUARD NEXUS
 ### OSINT Intelligence Platform — v2.0
 
-> Admin-only, full-stack OSINT platform for counter-terrorism, geopolitical risk, and threat intelligence professionals. **Zero external AI API dependency.** All inference through locally hosted Ollama.
+![Vanguard Nexus Dashboard Preview](docs/assets/dashboard_preview.png)
+
+> **"Global Intelligence Projection. Zero External AI Dependency."**
+> Admin-only, full-stack OSINT platform for counter-terrorism, geopolitical risk, and threat intelligence professionals. All inference through locally hosted Ollama.
+
+---
+
+## 🖥️ Operational Interface
+The **Vanguard Nexus** dashboard provides a unified "Glass Cockpit" for intelligence analysts:
+- **Tactical Map Engine**: Real-time geospatial event display with custom Mercator projection.
+- **Signal Pulse Feed**: Live intelligence ingestion with automated severity classification.
+- **Neural Synthesis**: Local AI-powered analysis for summarization and threat extraction.
+- **Intelligence Archive**: The "Vault" for searchable OSINT nodes, datasets, and tactical papers.
 
 ---
 
